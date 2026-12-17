@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+.wrangler/
+playwright-report/
+test-results/
+
+# Secrets et données locales : jamais dans le dépôt
+.env
+.env.*
+!.env.example
+.dev.vars
+donnees/
+
+.DS_Store
+Thumbs.db
