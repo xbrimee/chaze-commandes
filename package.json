@@ -1,0 +1,23 @@
+{
+  "name": "chaze-commandes",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Le site de commande de Chaze, cuisine à emporter à Huahine",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "workspaces": [
+    "backend"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace backend",
+    "lint": "oxlint --deny-warnings",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "verifier": "npm run lint && npm run typecheck && npm run test"
+  },
+  "devDependencies": {
+    "oxlint": "^1.98.0"
+  }
+}
