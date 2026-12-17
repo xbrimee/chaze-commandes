@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: fr-FR
+reviews:
+  profile: chill
+  high_level_summary: true
+  auto_review:
+    enabled: true
+    drafts: false
+  path_filters:
+    - "!**/package-lock.json"
+  path_instructions:
+    - path: "backend/**"
+      instructions: >-
+        Vérifier le respect des règles de docs/regles.md et des choix de
+        docs/decisions.md : règles dans les services, stock jamais négatif,
+        total calculé par le serveur, requêtes SQL paramétrées, aucune donnée
+        de client dans les journaux ou les messages d'erreur.
+    - path: "frontend/**"
+      instructions: >-
+        Vérifier l'accessibilité (libellés, clavier, contraste) et l'affichage
+        sur un écran de téléphone.
