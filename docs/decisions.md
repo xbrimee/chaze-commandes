@@ -1,0 +1,35 @@
+# Décisions
+
+Chaque décision dit ce qui a été choisi, pourquoi, et ce qui a été écarté.
+
+## D01 : PostgreSQL
+
+Une commande appartient à une vente et contient des lignes liées à des formules. La base garantit ces liens avec des clés étrangères, et refuse un stock négatif avec une contrainte `CHECK` (R08).
+
+Écarté : MongoDB, déjà utilisé sur un autre projet. Il conviendrait, mais laisserait plus de contrôles à écrire dans le code.
+
+## D02 : Hono
+
+Le code se lit presque comme de l'Express. Hono tourne dans Node, pour le développement, et sur Cloudflare Workers, où l'hébergement est prévu.
+
+Écarté : Express, plus connu, mais moins adapté à cet hébergeur.
+
+## D03 : les tests utilisent un vrai PostgreSQL
+
+PGlite est une version légère de PostgreSQL qui tourne dans Node. Les tests vérifient donc les vraies requêtes et les vraies contraintes, sans Docker.
+
+Écarté : des dépôts de données écrits une deuxième fois en mémoire, pour les tests. Il faut les tenir à jour, et ils ne se comportent pas exactement comme la base.
+
+Limite : PGlite n'a qu'une connexion. Le cas de deux clients au même instant (R08) sera aussi testé sur un PostgreSQL complet, dans GitHub Actions.
+
+## D04 : Node exécute directement le TypeScript
+
+Depuis la version 22.18, Node lit les fichiers `.ts` sans compilation. Le serveur de développement n'a besoin d'aucun outil en plus. TypeScript sert à vérifier les types.
+
+## D05 : pas de paiement en ligne
+
+Le client paie au retrait ou à la livraison. Le site ne manipule aucune donnée bancaire.
+
+## D06 : l'heure est donnée au service
+
+Un service ne lit jamais l'heure lui-même : il la reçoit. Les tests peuvent ainsi se placer une minute avant la date limite, ou pile dessus (R04).

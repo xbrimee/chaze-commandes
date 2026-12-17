@@ -1,0 +1,96 @@
+# Architecture
+
+Ces schémas sont faits avant le code. Quand une tâche les contredit, ils sont corrigés dans la même pull request.
+
+## Vue d'ensemble
+
+```mermaid
+flowchart LR
+  F["frontend<br/>React"] -->|"/api, en JSON"| R["routes<br/>lire la requête, répondre"]
+  subgraph backend
+    R --> S["services<br/>règles de gestion"]
+    S --> D["depots<br/>requêtes SQL"]
+  end
+  D --> P[("PostgreSQL")]
+```
+
+Une règle de gestion vit dans un service, jamais dans un composant React ni dans une route. Elle peut donc être testée sans navigateur.
+
+| Dossier | Contenu |
+|---|---|
+| `backend/` | l'API, les règles et la base de données |
+| `frontend/` | le site, côté client et côté gestion (à venir) |
+| `e2e/` | les parcours complets dans un navigateur (à venir) |
+| `docs/` | les règles, les décisions et le suivi |
+
+## Les données
+
+```mermaid
+erDiagram
+  VENTE ||--|{ FORMULE : propose
+  VENTE ||--o{ COMMANDE : recoit
+  COMMANDE ||--|{ LIGNE : contient
+  FORMULE ||--o{ LIGNE : "est choisie dans"
+  VENTE {
+    string plat
+    datetime date_limite
+    int parts_total
+    int parts_restantes
+    string etat
+  }
+  FORMULE {
+    string nom
+    int prix_xpf
+  }
+  COMMANDE {
+    string cle_envoi
+    string nom_client
+    string telephone
+    string remise
+    string etat
+    int total_xpf
+  }
+  LIGNE {
+    int quantite
+    int prix_unitaire_xpf
+  }
+```
+
+`prix_unitaire_xpf` est copié dans la ligne au moment de la commande (R18). `cle_envoi` est unique : elle permet de reconnaître un envoi reçu deux fois (R17).
+
+## La vie d'une commande
+
+```mermaid
+stateDiagram-v2
+  [*] --> enregistree : parts réservées
+  enregistree --> prete : plat préparé
+  prete --> remise : client servi et payé
+  enregistree --> annulee : parts rendues
+  prete --> annulee : parts rendues
+  remise --> [*]
+  annulee --> [*]
+```
+
+## Deux clients pour la dernière part
+
+```mermaid
+sequenceDiagram
+  actor A as Client A
+  actor B as Client B
+  participant S as Service commande
+  participant P as PostgreSQL
+  A->>S: 1 part
+  B->>S: 1 part
+  S->>P: A : retirer 1 part s'il en reste au moins 1
+  Note over P: la ligne de la vente est verrouillée
+  S->>P: B : retirer 1 part s'il en reste au moins 1
+  Note over P: B attend la fin de A
+  P-->>S: A : 1 ligne modifiée
+  S->>P: A : enregistrer la commande et valider
+  S-->>A: commande enregistrée
+  P-->>S: B : 0 ligne modifiée
+  S->>P: B : tout annuler
+  S-->>B: il ne reste plus assez de parts
+```
+
+La réservation et l'enregistrement se font dans la même transaction : soit les deux réussissent, soit rien ne change (R07, R08).
