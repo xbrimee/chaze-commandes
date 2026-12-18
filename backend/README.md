@@ -6,8 +6,8 @@ Depuis la racine du projet :
 
 ```bash
 npm install        # la première fois
-npm run dev        # lance l'API sur http://localhost:3000
-npm run verifier   # lint, types et tests, comme sur GitHub
+npm run dev        # lance l'API sur http://localhost:3000, et le site
+npm run verifier   # lint, types, tests et construction, comme sur GitHub
 ```
 
 | Fichier | Rôle |

@@ -18,6 +18,16 @@ Le paiement se fait au retrait ou à la livraison.
 
 TypeScript, React, Hono et PostgreSQL. Les raisons de ces choix, et ce qui a été écarté, sont dans [docs/decisions.md](docs/decisions.md).
 
+## Lancer le projet
+
+Il faut Node 22.18 ou plus récent.
+
+```bash
+npm install        # la première fois
+npm run dev        # le site sur http://localhost:5173, l'API sur le port 3000
+npm run verifier   # lint, types, tests et construction
+```
+
 ## Documentation
 
 | Document | Contenu |

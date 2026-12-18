@@ -33,3 +33,9 @@ Le client paie au retrait ou à la livraison. Le site ne manipule aucune donnée
 ## D06 : l'heure est donnée au service
 
 Un service ne lit jamais l'heure lui-même : il la reçoit. Les tests peuvent ainsi se placer une minute avant la date limite, ou pile dessus (R04).
+
+## D07 : le site et l'API ont la même adresse
+
+Le site appelle l'API par `/api`, sans adresse complète. En développement, Vite renvoie ces appels vers l'API. En ligne, le même hébergement sert les deux. Le navigateur n'a donc pas de règle CORS à appliquer, et le site ne contient aucune adresse de serveur à changer selon l'endroit.
+
+Écarté : deux adresses séparées, qui obligent à ouvrir l'API à une autre origine avec CORS.
