@@ -10,7 +10,7 @@ Les tâches sont dans l'ordre où elles seront faites. Chacune devient une issue
 ## Itération 2 : la vente et le stock
 
 - [x] Schéma SQL et migrations (R01, R02, R03, R10)
-- [ ] Lire la vente en cours (R04, R05)
+- [x] Lire la vente en cours (R04, R05)
 - [ ] Calculer le total d'une commande (R06, R09, R18)
 - [ ] Enregistrer une commande et réserver les parts (R07, R11, R13)
 - [ ] Dernière part demandée deux fois au même instant (R08)
