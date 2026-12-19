@@ -1,0 +1,13 @@
+import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vitest/config'
+
+export default defineConfig({
+  plugins: [react()],
+  server: {
+    // En développement, les appels à /api partent vers le backend, sur son port.
+    proxy: { '/api': `http://localhost:${process.env.PORT ?? 3000}` },
+  },
+  test: {
+    environment: 'happy-dom',
+  },
+})

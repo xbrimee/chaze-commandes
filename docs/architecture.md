@@ -19,7 +19,7 @@ Une règle de gestion vit dans un service, jamais dans un composant React ni dan
 | Dossier | Contenu |
 |---|---|
 | `backend/` | l'API, les règles et la base de données |
-| `frontend/` | le site, côté client et côté gestion (à venir) |
+| `frontend/` | le site, côté client et côté gestion |
 | `e2e/` | les parcours complets dans un navigateur (à venir) |
 | `docs/` | les règles, les décisions et le suivi |
 
