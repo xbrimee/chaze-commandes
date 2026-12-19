@@ -7,7 +7,7 @@ Depuis la racine du projet :
 ```bash
 npm install        # la première fois
 npm run dev        # lance l'API sur http://localhost:3000, et le site
-npm run migrer     # crée ou met à jour la base de développement, dans donnees/
+npm run migrer     # met à jour la base de développement sans lancer l'API
 npm run verifier   # lint, types, tests et construction, comme sur GitHub
 ```
 
@@ -17,16 +17,36 @@ npm run verifier   # lint, types, tests et construction, comme sur GitHub
 | `src/serveur.ts` | lance l'application dans Node, pour le développement |
 | `src/erreurs.ts` | le format commun des erreurs |
 | `src/routes/` | un fichier par groupe de routes |
-| `src/base/` | les migrations de la base |
+| `src/services/` | les règles de gestion |
+| `src/depots/` | les requêtes SQL |
+| `src/base/` | la base de développement et les migrations |
 | `migrations/` | les fichiers SQL, numérotés |
 | `tests/` | les tests, avec Vitest |
 
-Pour repartir d'une base de développement vide, supprimer le dossier `donnees/` puis relancer `npm run migrer`.
+L'API met la base de développement à jour à son démarrage. Cette base, dans `donnees/`, n'accepte qu'un programme à la fois : arrêter l'API avant `npm run migrer`.
+
+Pour repartir d'une base de développement vide, arrêter l'API, supprimer le dossier `donnees/`, puis relancer `npm run dev`.
 
 ## Routes
 
 | Route | Réponse |
 |---|---|
 | `GET /api/sante` | `{ "statut": "ok" }` si l'API fonctionne |
+| `GET /api/vente` | la vente ouverte, ou un 404 `AUCUNE_VENTE` |
+
+Exemple de réponse de `GET /api/vente` :
+
+```json
+{
+  "plat": "Porc au caramel",
+  "dateVente": "2027-01-08",
+  "dateLimite": "2027-01-08T04:00:00.000Z",
+  "partsRestantes": 12,
+  "formules": [{ "id": 1, "nom": "avec riz", "prixXpf": 1000 }],
+  "commandesOuvertes": true
+}
+```
+
+`dateLimite` est en heure universelle : ici, le jeudi 7 à 18 h 00 à Tahiti. `commandesOuvertes` passe à `false` à cette heure, ou quand il ne reste plus de part (R04).
 
 Une erreur a toujours la forme `{ "code": "...", "message": "..." }`.

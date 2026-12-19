@@ -1,6 +1,12 @@
 import { HTTPException } from 'hono/http-exception'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { creerApp } from '../src/app.ts'
+import type { Base } from '../src/base/base.ts'
+
+// Ces routes n'utilisent pas la base : un appel ferait échouer le test.
+const sansBase: Base = {
+  query: () => Promise.reject(new Error('La base ne doit pas être appelée.')),
+}
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -8,7 +14,7 @@ afterEach(() => {
 
 describe('GET /api/sante', () => {
   it("répond que l'API fonctionne", async () => {
-    const reponse = await creerApp().request('/api/sante')
+    const reponse = await creerApp({ base: sansBase }).request('/api/sante')
 
     expect(reponse.status).toBe(200)
     expect(await reponse.json()).toEqual({ statut: 'ok' })
@@ -17,7 +23,7 @@ describe('GET /api/sante', () => {
 
 describe('Les erreurs', () => {
   it('répond 404 au format commun sur une adresse inconnue', async () => {
-    const reponse = await creerApp().request('/api/inconnue')
+    const reponse = await creerApp({ base: sansBase }).request('/api/inconnue')
 
     expect(reponse.status).toBe(404)
     expect(await reponse.json()).toEqual({
@@ -27,7 +33,7 @@ describe('Les erreurs', () => {
   })
 
   it("garde le message d'une erreur prévue", async () => {
-    const app = creerApp()
+    const app = creerApp({ base: sansBase })
     app.get('/refus', () => {
       throw new HTTPException(403, { message: 'Accès réservé.' })
     })
@@ -40,7 +46,7 @@ describe('Les erreurs', () => {
 
   it("ne montre jamais le détail d'une erreur imprévue", async () => {
     const journal = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const app = creerApp()
+    const app = creerApp({ base: sansBase })
     app.get('/panne', () => {
       throw new Error('mot de passe de la base : secret')
     })
