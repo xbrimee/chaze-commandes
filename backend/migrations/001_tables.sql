@@ -14,7 +14,8 @@ CREATE TABLE formule (
   vente_id integer NOT NULL REFERENCES vente (id),
   nom text NOT NULL CHECK (trim(nom) <> ''),
   prix_xpf integer NOT NULL CHECK (prix_xpf > 0),
-  UNIQUE (vente_id, nom)
+  UNIQUE (vente_id, nom),
+  UNIQUE (id, vente_id)
 );
 
 -- Le nom et le téléphone peuvent être vides : ils sont effacés après la vente (R15).
@@ -28,13 +29,18 @@ CREATE TABLE commande (
   etat text NOT NULL DEFAULT 'enregistree'
     CHECK (etat IN ('enregistree', 'prete', 'remise', 'annulee')),
   total_xpf integer NOT NULL CHECK (total_xpf > 0),
-  creee_le timestamptz NOT NULL
+  creee_le timestamptz NOT NULL,
+  UNIQUE (id, vente_id)
 );
 
+-- vente_id sert aux deux liens : la commande et la formule sont de la même vente.
 CREATE TABLE ligne (
-  commande_id integer NOT NULL REFERENCES commande (id),
-  formule_id integer NOT NULL REFERENCES formule (id),
+  commande_id integer NOT NULL,
+  formule_id integer NOT NULL,
+  vente_id integer NOT NULL,
   quantite integer NOT NULL CHECK (quantite >= 1),
   prix_unitaire_xpf integer NOT NULL CHECK (prix_unitaire_xpf > 0),
-  PRIMARY KEY (commande_id, formule_id)
+  PRIMARY KEY (commande_id, formule_id),
+  FOREIGN KEY (commande_id, vente_id) REFERENCES commande (id, vente_id),
+  FOREIGN KEY (formule_id, vente_id) REFERENCES formule (id, vente_id)
 );
