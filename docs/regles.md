@@ -30,7 +30,7 @@ Chaque règle a un numéro stable, repris dans les issues, les tests et le [suiv
 | **R08** | Le nombre de parts restantes ne descend jamais sous zéro. | 1 part, 2 commandes au même instant : une acceptée, une refusée |
 | **R09** | Le serveur calcule le total à partir des prix enregistrés. Un prix envoyé par le navigateur est ignoré. | 2 × 1 000 + 1 × 1 200 = 3 200 F |
 | **R10** | Les prix et les totaux sont des entiers positifs, en francs pacifiques (XPF). | |
-| **R11** | Le client choisit le retrait à Maroe, ou la livraison à Fare ou à Parea. La livraison est gratuite. | 2 parts avec riz livrées à Parea : 2 000 F |
+| **R11** | Le client choisit le retrait à Maroe, ou la livraison sur la route de Fare ou sur celle de Parea. Pour une livraison, il précise où déposer. La livraison est gratuite. | 2 parts avec riz déposées sur la route de Parea : 2 000 F |
 | **R12** | Une commande annulée rend ses parts à la vente, une seule fois. | annuler deux fois ne rend pas les parts deux fois |
 | **R17** | Un même envoi reçu deux fois ne crée qu'une commande. | double appui sur « Commander » avec un réseau lent |
 | **R18** | Une commande garde son prix d'origine, même si le prix de la formule change ensuite. | |
@@ -40,7 +40,7 @@ Chaque règle a un numéro stable, repris dans les issues, les tests et le [suiv
 
 | Règle | Énoncé |
 |---|---|
-| **R13** | Seuls le nom, le téléphone et, pour une livraison, le lieu sont demandés. |
+| **R13** | Seuls le nom, le téléphone et, pour une livraison, l'endroit où déposer sont demandés. Le téléphone a 8 chiffres et commence par 87, 88 ou 89. |
 | **R14** | Ces données ne sont visibles que dans l'espace de gestion. |
 | **R15** | Elles sont effacées deux jours après la vente. Les quantités et les montants sont gardés. |
 | **R16** | Aucune donnée réelle de client n'apparaît dans le dépôt, les tests ou les captures. |

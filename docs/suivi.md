@@ -7,12 +7,12 @@ Ce tableau relie chaque règle à la tâche qui la réalise et au test qui la v�
 | R01 | un seul plat par vente | haute | #6 | `base.test.ts` |
 | R02 | nombre de parts fixé | haute | #6 | `base.test.ts` |
 | R03 | formules et prix | haute | #6, reste « au moins une formule » | `base.test.ts` |
-| R04 | date limite | haute | #7, reste le refus d'une commande trop tardive | `vente.test.ts` |
+| R04 | date limite | haute | #7, #9 | `vente.test.ts`, `enregistrement.test.ts` |
 | R05 | une seule vente ouverte | moyenne | #7 | `base.test.ts` |
 | R06 | au moins une part | haute | #8 | `commande.test.ts` |
-| R07 | refus en entier | haute | | |
+| R07 | refus en entier | haute | #9 | `enregistrement.test.ts` |
 | R08 | jamais sous zéro | haute | | |
-| R09 | total calculé par le serveur | haute | #8, reste l'enregistrement (#9) | `commande.test.ts` |
+| R09 | total calculé par le serveur | haute | #8, reste la route (#9) | `commande.test.ts` |
 | R10 | montants entiers en XPF | haute | #6, #8 | `base.test.ts`, `commande.test.ts` |
 | R11 | retrait ou livraison | haute | | |
 | R12 | annulation et parts rendues | moyenne | | |
@@ -21,7 +21,7 @@ Ce tableau relie chaque règle à la tâche qui la réalise et au test qui la v�
 | R15 | effacement après la vente | haute | | |
 | R16 | aucune donnée réelle dans le dépôt | haute | | |
 | R17 | envoi reçu deux fois | haute | | |
-| R18 | prix gardé | moyenne | | |
+| R18 | prix gardé | moyenne | #9 | `enregistrement.test.ts` |
 | R19 | annulation par le client jusqu'à la veille | moyenne | | |
 
 ## Recette

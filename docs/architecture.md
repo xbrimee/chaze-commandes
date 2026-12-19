@@ -48,6 +48,7 @@ erDiagram
     string nom_client
     string telephone
     string remise
+    string lieu_depose
     string etat
     int total_xpf
     datetime creee_le
