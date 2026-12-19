@@ -50,7 +50,7 @@ describe("Le total d'une commande", () => {
     )
   })
 
-  it.each([0, -1, 1.5, Number.NaN])('R06 : une quantité de %s est refusée', (quantite) => {
+  it.each([0, -1, 1.5, Number.NaN, 1001, Number.MAX_VALUE])('R06 : une quantité de %s est refusée', (quantite) => {
     const demande = [
       { formuleId: AVEC_RIZ.id, quantite: 2 },
       { formuleId: SANS_RIZ.id, quantite },
@@ -59,6 +59,12 @@ describe("Le total d'une commande", () => {
     expect(() => calculerCommande(demande, formules)).toThrow(
       expect.objectContaining({ code: 'QUANTITE_INVALIDE' }),
     )
+  })
+
+  it('R10 : le total reste exact à la quantité maximale', () => {
+    const demande = [{ formuleId: AVEC_RIZ.id, quantite: 1000 }]
+
+    expect(calculerCommande(demande, formules).totalXpf).toBe(1_000_000)
   })
 
   it('R06 : la même formule envoyée deux fois est refusée', () => {
