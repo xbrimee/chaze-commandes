@@ -9,11 +9,11 @@ Ce tableau relie chaque règle à la tâche qui la réalise et au test qui la v�
 | R03 | formules et prix | haute | #6, reste « au moins une formule » | `base.test.ts` |
 | R04 | date limite | haute | #7, reste le refus d'une commande trop tardive | `vente.test.ts` |
 | R05 | une seule vente ouverte | moyenne | #7 | `base.test.ts` |
-| R06 | au moins une part | haute | | |
+| R06 | au moins une part | haute | #8 | `commande.test.ts` |
 | R07 | refus en entier | haute | | |
 | R08 | jamais sous zéro | haute | | |
-| R09 | total calculé par le serveur | haute | | |
-| R10 | montants entiers en XPF | haute | #6, #8 | `base.test.ts` |
+| R09 | total calculé par le serveur | haute | #8, reste l'enregistrement (#9) | `commande.test.ts` |
+| R10 | montants entiers en XPF | haute | #6, #8 | `base.test.ts`, `commande.test.ts` |
 | R11 | retrait ou livraison | haute | | |
 | R12 | annulation et parts rendues | moyenne | | |
 | R13 | données demandées | haute | | |
