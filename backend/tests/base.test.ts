@@ -127,6 +127,20 @@ describe('La base refuse', () => {
     await expect(ajouterLigne(vente)).resolves.toMatchObject({ affectedRows: 1 })
   })
 
+  it('R05 : une deuxième vente ouverte, mais accepte de rouvrir après une fermeture', async () => {
+    const premiere = await creerVente()
+    const deuxieme = await creerVente()
+    const changerEtat = (id: number, etat: string) =>
+      base.query('UPDATE vente SET etat = $2 WHERE id = $1', [id, etat])
+    await changerEtat(premiere, 'ouverte')
+
+    await expect(changerEtat(deuxieme, 'ouverte')).rejects.toThrow(/vente_une_seule_ouverte/)
+
+    await changerEtat(premiere, 'fermee')
+    await expect(changerEtat(deuxieme, 'ouverte')).resolves.toMatchObject({ affectedRows: 1 })
+    await changerEtat(deuxieme, 'fermee')
+  })
+
   it('R08 : un nombre de parts restantes négatif', async () => {
     const id = await creerVente({ parts: 1 })
 
