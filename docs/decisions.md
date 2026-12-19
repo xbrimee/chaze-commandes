@@ -42,6 +42,6 @@ Le site appelle l'API par `/api`, sans adresse complète. En développement, Vit
 
 ## D08 : les tables sont écrites en SQL
 
-Chaque changement de la base est un fichier SQL numéroté. Un petit script applique les fichiers que la base n'a pas encore reçus, chacun dans une transaction. Un fichier déjà fusionné n'est plus modifié : on en ajoute un autre.
+Chaque changement de la base est un fichier SQL numéroté. Un petit script applique les fichiers que la base n'a pas encore reçus, chacun dans une transaction. Un fichier déjà fusionné n'est plus modifié : on en ajoute un autre. Le script garde l'empreinte de chaque fichier, et s'arrête si un fichier appliqué a changé.
 
 Écarté : un ORM comme Prisma ou Drizzle. Il éviterait d'écrire du SQL, mais cacherait les contraintes et les verrous, qui sont le cœur de ce projet (R07, R08).

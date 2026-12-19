@@ -21,6 +21,8 @@ npm run verifier   # lint, types, tests et construction, comme sur GitHub
 | `migrations/` | les fichiers SQL, numérotés |
 | `tests/` | les tests, avec Vitest |
 
+Pour repartir d'une base de développement vide, supprimer le dossier `donnees/` puis relancer `npm run migrer`.
+
 ## Routes
 
 | Route | Réponse |
