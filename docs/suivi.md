@@ -4,16 +4,16 @@ Ce tableau relie chaque règle à la tâche qui la réalise et au test qui la v�
 
 | Règle | En bref | Priorité | Issue | Test |
 |---|---|---|---|---|
-| R01 | un seul plat par vente | haute | | |
-| R02 | nombre de parts fixé | haute | | |
-| R03 | formules et prix | haute | | |
+| R01 | un seul plat par vente | haute | #6 | `base.test.ts` |
+| R02 | nombre de parts fixé | haute | #6 | `base.test.ts` |
+| R03 | formules et prix | haute | #6, reste « au moins une formule » | `base.test.ts` |
 | R04 | date limite | haute | | |
 | R05 | une seule vente ouverte | moyenne | | |
 | R06 | au moins une part | haute | | |
 | R07 | refus en entier | haute | | |
 | R08 | jamais sous zéro | haute | | |
 | R09 | total calculé par le serveur | haute | | |
-| R10 | montants entiers en XPF | haute | | |
+| R10 | montants entiers en XPF | haute | #6, #8 | `base.test.ts` |
 | R11 | retrait ou livraison | haute | | |
 | R12 | annulation et parts rendues | moyenne | | |
 | R13 | données demandées | haute | | |

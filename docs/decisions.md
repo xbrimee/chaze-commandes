@@ -39,3 +39,9 @@ Un service ne lit jamais l'heure lui-même : il la reçoit. Les tests peuvent ai
 Le site appelle l'API par `/api`, sans adresse complète. En développement, Vite renvoie ces appels vers l'API. En ligne, le même hébergement sert les deux. Le navigateur n'a donc pas de règle CORS à appliquer, et le site ne contient aucune adresse de serveur à changer selon l'endroit.
 
 Écarté : deux adresses séparées, qui obligent à ouvrir l'API à une autre origine avec CORS.
+
+## D08 : les tables sont écrites en SQL
+
+Chaque changement de la base est un fichier SQL numéroté. Un petit script applique les fichiers que la base n'a pas encore reçus, chacun dans une transaction. Un fichier déjà fusionné n'est plus modifié : on en ajoute un autre.
+
+Écarté : un ORM comme Prisma ou Drizzle. Il éviterait d'écrire du SQL, mais cacherait les contraintes et les verrous, qui sont le cœur de ce projet (R07, R08).

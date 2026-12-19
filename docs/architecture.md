@@ -33,6 +33,7 @@ erDiagram
   FORMULE ||--o{ LIGNE : "est choisie dans"
   VENTE {
     string plat
+    date date_vente
     datetime date_limite
     int parts_total
     int parts_restantes
@@ -49,6 +50,7 @@ erDiagram
     string remise
     string etat
     int total_xpf
+    datetime creee_le
   }
   LIGNE {
     int quantite
