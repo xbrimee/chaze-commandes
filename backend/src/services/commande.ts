@@ -1,5 +1,8 @@
 import type { Formule } from '../depots/vente.ts'
 
+// Bien plus que le stock d'une vente. Au-delà, un total pourrait devenir inexact.
+const QUANTITE_MAX = 1000
+
 export type LigneDemandee = { formuleId: number; quantite: number }
 
 /** Une règle de gestion refuse la commande. Le message peut être montré au client. */
@@ -23,10 +26,10 @@ export function calculerCommande(demande: LigneDemandee[], formules: Formule[]) 
   const dejaVues = new Set<number>()
 
   const lignes = demande.map(({ formuleId, quantite }) => {
-    if (!Number.isInteger(quantite) || quantite < 1) {
+    if (!Number.isInteger(quantite) || quantite < 1 || quantite > QUANTITE_MAX) {
       throw new CommandeRefusee(
         'QUANTITE_INVALIDE',
-        'Le nombre de parts doit être un nombre entier, au moins 1.',
+        `Le nombre de parts doit être un nombre entier, entre 1 et ${QUANTITE_MAX}.`,
       )
     }
     if (dejaVues.has(formuleId)) {
