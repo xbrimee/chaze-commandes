@@ -18,7 +18,7 @@ Types : `feat`, `fix`, `test`, `refactor`, `docs`, `ci`, `chore`.
 
 Je travaille seul, donc deux relectures remplacent celle d'un équipier :
 
-- **CodeRabbit** relit chaque pull request. Chaque remarque reçoit une réponse : corrigée, ou refusée avec la raison.
+- **CodeRabbit** relit chaque pull request, à ma demande, une fois qu'elle est prête. Chaque remarque reçoit une réponse : corrigée, ou refusée avec la raison.
 - **Je relis moi-même** le diff complet sur GitHub. Si je ne sais pas expliquer une ligne, elle n'est pas fusionnée.
 
 Une pull request vise moins de 300 lignes, sans compter `package-lock.json`. Au-delà, la tâche est découpée.
