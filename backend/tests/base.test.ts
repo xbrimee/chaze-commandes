@@ -72,6 +72,20 @@ describe('Les migrations', () => {
     expect(rows).toEqual([{ essai: null, notees: 0 }])
     await rm(dossier, { recursive: true })
   })
+
+  it("suivent l'ordre des numéros, et refusent un fichier modifié après coup", async () => {
+    const dossier = await mkdtemp(join(tmpdir(), 'chaze-'))
+    const baseVide = new PGlite()
+    await writeFile(join(dossier, '10_colonne.sql'), 'ALTER TABLE essai ADD COLUMN nom text;')
+    await writeFile(join(dossier, '2_table.sql'), 'CREATE TABLE essai (id integer);')
+
+    expect(await migrer(baseVide, dossier)).toEqual(['2_table.sql', '10_colonne.sql'])
+
+    await writeFile(join(dossier, '2_table.sql'), 'CREATE TABLE essai (id bigint);')
+    await expect(migrer(baseVide, dossier)).rejects.toThrow(/2_table\.sql a changé/)
+    await baseVide.close()
+    await rm(dossier, { recursive: true })
+  })
 })
 
 describe('La base refuse', () => {
@@ -89,6 +103,28 @@ describe('La base refuse', () => {
   it('R03 : une formule sans vente', async () => {
     await expect(creerFormule(null, 1000)).rejects.toThrow(/vente_id/)
     await expect(creerFormule(999_999, 1000)).rejects.toThrow(/vente_id/)
+  })
+
+  it("R03 : une ligne de commande avec la formule d'une autre vente", async () => {
+    const vente = await creerVente()
+    const autreVente = await creerVente()
+    await creerFormule(vente, 1000)
+    await creerFormule(autreVente, 1200)
+    await base.query(
+      `INSERT INTO commande (vente_id, cle_envoi, remise, total_xpf, creee_le)
+       VALUES ($1, gen_random_uuid(), 'maroe', 1000, '2027-01-06 12:00-10')`,
+      [vente],
+    )
+    const ajouterLigne = (formuleDe: number) =>
+      base.query(
+        `INSERT INTO ligne (commande_id, formule_id, vente_id, quantite, prix_unitaire_xpf)
+         SELECT c.id, f.id, c.vente_id, 1, f.prix_xpf FROM commande c, formule f
+         WHERE c.vente_id = $1 AND f.vente_id = $2`,
+        [vente, formuleDe],
+      )
+
+    await expect(ajouterLigne(autreVente)).rejects.toThrow(/formule/)
+    await expect(ajouterLigne(vente)).resolves.toMatchObject({ affectedRows: 1 })
   })
 
   it('R08 : un nombre de parts restantes négatif', async () => {
