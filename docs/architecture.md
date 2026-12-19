@@ -33,6 +33,7 @@ erDiagram
   FORMULE ||--o{ LIGNE : "est choisie dans"
   VENTE {
     string plat
+    date date_vente
     datetime date_limite
     int parts_total
     int parts_restantes
@@ -49,14 +50,16 @@ erDiagram
     string remise
     string etat
     int total_xpf
+    datetime creee_le
   }
   LIGNE {
+    int vente_id
     int quantite
     int prix_unitaire_xpf
   }
 ```
 
-`prix_unitaire_xpf` est copié dans la ligne au moment de la commande (R18). `cle_envoi` est unique : elle permet de reconnaître un envoi reçu deux fois (R17).
+Une ligne porte aussi `vente_id` : la base vérifie ainsi que la commande et la formule sont de la même vente. `prix_unitaire_xpf` est copié dans la ligne au moment de la commande (R18). `cle_envoi` est unique : elle permet de reconnaître un envoi reçu deux fois (R17).
 
 ## La vie d'une commande
 
