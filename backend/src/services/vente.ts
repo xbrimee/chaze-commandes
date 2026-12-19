@@ -10,6 +10,9 @@ export function commandesOuvertes(
 }
 
 export async function lireVenteEnCours(base: Base, maintenant: Date) {
-  const vente = await trouverVenteOuverte(base)
-  return vente && { ...vente, commandesOuvertes: commandesOuvertes(vente, maintenant) }
+  const ouverte = await trouverVenteOuverte(base)
+  if (!ouverte) return null
+
+  const { id: _id, ...vente } = ouverte
+  return { ...vente, commandesOuvertes: commandesOuvertes(vente, maintenant) }
 }

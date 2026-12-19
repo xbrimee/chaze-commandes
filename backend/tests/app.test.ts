@@ -4,9 +4,8 @@ import { creerApp } from '../src/app.ts'
 import type { Base } from '../src/base/base.ts'
 
 // Ces routes n'utilisent pas la base : un appel ferait échouer le test.
-const sansBase: Base = {
-  query: () => Promise.reject(new Error('La base ne doit pas être appelée.')),
-}
+const refuser = () => Promise.reject(new Error('La base ne doit pas être appelée.'))
+const sansBase: Base = { query: refuser, transaction: refuser }
 
 afterEach(() => {
   vi.restoreAllMocks()
