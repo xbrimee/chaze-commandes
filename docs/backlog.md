@@ -4,8 +4,8 @@ Les tâches sont dans l'ordre où elles seront faites. Chacune devient une issue
 
 ## Itération 1 : le socle
 
-- [ ] Socle du backend, avec tests et vérification automatique des PR
-- [ ] Socle du frontend
+- [x] Socle du backend, avec tests et vérification automatique des PR
+- [x] Socle du frontend
 
 ## Itération 2 : la vente et le stock
 
