@@ -14,7 +14,7 @@ Ce tableau relie chaque règle à la tâche qui la réalise et au test qui la v�
 | R08 | jamais sous zéro | haute | | |
 | R09 | total calculé par le serveur | haute | #8, reste la route (#9) | `commande.test.ts` |
 | R10 | montants entiers en XPF | haute | #6, #8 | `base.test.ts`, `commande.test.ts` |
-| R11 | retrait ou livraison | haute | | |
+| R11 | retrait ou livraison | haute | #9, reste la route | `enregistrement.test.ts` |
 | R12 | annulation et parts rendues | moyenne | | |
 | R13 | données demandées | haute | | |
 | R14 | données réservées à la gestion | haute | | |
