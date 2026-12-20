@@ -1,0 +1,89 @@
+import { randomUUID } from 'node:crypto'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import type { Base } from '../src/base/base.ts'
+import { migrer } from '../src/base/migrer.ts'
+import { enregistrerCommande } from '../src/services/commande.ts'
+import { creerVente } from './creer-vente.ts'
+import { ouvrirPostgres } from './postgres-complet.ts'
+
+// Ces tests vident la base : l'adresse a son propre nom, jamais celui d'une vraie base.
+const adresse = process.env.TEST_DATABASE_URL
+
+// Sans base, ils sont ignorés sur un ordinateur, mais jamais sur GitHub.
+describe.skipIf(!adresse && !process.env.CI)('R08 : des commandes au même instant', () => {
+  let base: Base
+  let fermer = async () => {}
+
+  beforeAll(async () => {
+    if (!adresse) throw new Error('TEST_DATABASE_URL est absente.')
+    ;({ base, fermer } = ouvrirPostgres(adresse))
+    await migrer(base)
+  }, 30_000)
+
+  beforeEach(async () => {
+    await base.exec('TRUNCATE vente RESTART IDENTITY CASCADE')
+  })
+
+  afterAll(() => fermer())
+
+  async function compterEnAttente() {
+    const { rows } = await base.query<{ nombre: number }>(
+      `SELECT count(*)::int AS nombre FROM pg_stat_activity
+       WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+    )
+    return rows[0]!.nombre
+  }
+
+  /**
+   * Bloque la vente, attend que toutes les commandes soient arrivées devant,
+   * puis la libère. Elles ont donc toutes lu le même stock avant de réserver.
+   */
+  async function commanderEnsemble(nombre: number) {
+    const commander = () =>
+      enregistrerCommande(
+        base,
+        {
+          cleEnvoi: randomUUID(),
+          nomClient: 'Client Exemple',
+          telephone: '87000000',
+          remise: 'maroe',
+          lieuDepose: null,
+          lignes: [{ formuleId: 1, quantite: 1 }],
+        },
+        new Date('2027-01-06T12:00:00-10:00'),
+      )
+
+    const { commandes } = await base.transaction(async (connexion) => {
+      await connexion.query('SELECT id FROM vente FOR UPDATE')
+      const enCours = Promise.allSettled(Array.from({ length: nombre }, commander))
+      await expect.poll(compterEnAttente, { timeout: 5_000 }).toBe(nombre)
+      // Dans un objet : seule, la promesse serait attendue avant de libérer la vente.
+      return { commandes: enCours }
+    })
+    return commandes
+  }
+
+  it.each([
+    { restantes: 1, commandes: 2, acceptees: 1 },
+    { restantes: 20, commandes: 30, acceptees: 20 },
+  ])(
+    '$restantes part(s) et $commandes commandes : $acceptees acceptée(s)',
+    async ({ restantes, commandes, acceptees }) => {
+      await creerVente(base, { restantes })
+
+      const resultats = await commanderEnsemble(commandes)
+
+      const refus = resultats.filter((resultat) => resultat.status === 'rejected')
+      expect(refus).toHaveLength(commandes - acceptees)
+      for (const { reason } of refus) {
+        expect(reason).toMatchObject({ code: 'PARTS_INSUFFISANTES' })
+      }
+      const { rows } = await base.query(
+        `SELECT parts_restantes AS restantes, (SELECT count(*)::int FROM commande) AS enregistrees
+         FROM vente`,
+      )
+      expect(rows).toEqual([{ restantes: 0, enregistrees: acceptees }])
+    },
+    15_000,
+  )
+})
