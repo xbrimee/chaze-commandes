@@ -1,10 +1,18 @@
 import type { Context } from 'hono'
 import { HTTPException } from 'hono/http-exception'
+import { CommandeRefusee } from './services/commande.ts'
 
 /** Le format de toutes les erreurs renvoyées par l'API. */
 export type ErreurApi = {
   code: string
   message: string
+}
+
+/** Les refus absents de cette liste viennent d'une demande à corriger : 400. */
+const STATUTS: Record<string, 404 | 409> = {
+  AUCUNE_VENTE: 404,
+  COMMANDES_FERMEES: 409,
+  PARTS_INSUFFISANTES: 409,
 }
 
 export function routeInconnue(c: Context) {
@@ -16,10 +24,15 @@ export function routeInconnue(c: Context) {
  * journal du serveur, et le client ne reçoit aucun détail technique.
  */
 export function gererErreur(erreur: Error, c: Context) {
+  if (erreur instanceof CommandeRefusee) {
+    const { code, message } = erreur
+    return c.json<ErreurApi>({ code, message }, STATUTS[code] ?? 400)
+  }
   if (erreur instanceof HTTPException) {
     return c.json<ErreurApi>({ code: 'REQUETE_REFUSEE', message: erreur.message }, erreur.status)
   }
-  console.error(erreur)
+  // Pas l'objet entier : PostgreSQL y joint la ligne refusée, avec le nom du client (R14).
+  console.error(erreur.stack)
   return c.json<ErreurApi>(
     { code: 'ERREUR_INTERNE', message: 'Un problème est survenu. Réessayez dans un instant.' },
     500,
