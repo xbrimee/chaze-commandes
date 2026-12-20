@@ -85,16 +85,17 @@ sequenceDiagram
   participant P as PostgreSQL
   A->>S: 1 part
   B->>S: 1 part
+  S->>P: A et B : enregistrer la commande
   S->>P: A : retirer 1 part s'il en reste au moins 1
   Note over P: la ligne de la vente est verrouillée
   S->>P: B : retirer 1 part s'il en reste au moins 1
   Note over P: B attend la fin de A
   P-->>S: A : 1 ligne modifiée
-  S->>P: A : enregistrer la commande et valider
+  S->>P: A : valider
   S-->>A: commande enregistrée
   P-->>S: B : 0 ligne modifiée
   S->>P: B : tout annuler
   S-->>B: il ne reste plus assez de parts
 ```
 
-La réservation et l'enregistrement se font dans la même transaction : soit les deux réussissent, soit rien ne change (R07, R08).
+L'enregistrement et la réservation se font dans la même transaction : soit les deux réussissent, soit rien ne change (R07, R08). L'enregistrement passe en premier, car c'est lui qui reconnaît un envoi reçu deux fois : aucune part n'est alors retirée (R17).

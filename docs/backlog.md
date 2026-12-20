@@ -14,7 +14,7 @@ Les tâches sont dans l'ordre où elles seront faites. Chacune devient une issue
 - [x] Calculer le total d'une commande (R06, R09, R10)
 - [x] Enregistrer une commande et réserver les parts (R04, R07, R09, R11, R13, R18)
 - [x] Dernière part demandée deux fois au même instant (R08)
-- [ ] Envoi reçu deux fois (R17)
+- [x] Envoi reçu deux fois (R17)
 
 ## Itération 3 : le parcours du client
 

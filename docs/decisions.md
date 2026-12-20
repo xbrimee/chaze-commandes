@@ -51,3 +51,9 @@ Chaque changement de la base est un fichier SQL numéroté. Un petit script appl
 Tout ce qui vient du navigateur peut être faux ou incomplet. Zod décrit la forme attendue à un seul endroit, retire les champs en trop et donne un message pour chaque champ. Il n'a aucune dépendance.
 
 Écarté : des contrôles écrits à la main, plus longs et faciles à oublier.
+
+## D10 : une clé pour reconnaître un envoi
+
+Le navigateur crée une clé par commande et la renvoie telle quelle s'il réessaie. La base n'accepte chaque clé qu'une fois. Un envoi déjà reçu obtient donc la confirmation de la première commande, même si la vente est fermée ou épuisée depuis (R17). Un envoi refusé ne laisse aucune trace : le client peut corriger sa commande et la renvoyer avec la même clé.
+
+Écarté : comparer le nom, le téléphone et les parts. Un client peut vouloir passer deux commandes identiques.
