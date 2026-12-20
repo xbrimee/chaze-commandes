@@ -12,12 +12,12 @@ Ce tableau relie chaque règle à la tâche qui la réalise et au test qui la v�
 | R06 | au moins une part | haute | #8 | `commande.test.ts` |
 | R07 | refus en entier | haute | #9 | `enregistrement.test.ts` |
 | R08 | jamais sous zéro | haute | | |
-| R09 | total calculé par le serveur | haute | #8, reste la route (#9) | `commande.test.ts` |
+| R09 | total calculé par le serveur | haute | #8, #9 | `commande.test.ts`, `route-commandes.test.ts` |
 | R10 | montants entiers en XPF | haute | #6, #8 | `base.test.ts`, `commande.test.ts` |
-| R11 | retrait ou livraison | haute | #9, reste la route | `enregistrement.test.ts` |
+| R11 | retrait ou livraison | haute | #9 | `enregistrement.test.ts`, `route-commandes.test.ts` |
 | R12 | annulation et parts rendues | moyenne | | |
-| R13 | données demandées | haute | | |
-| R14 | données réservées à la gestion | haute | | |
+| R13 | données demandées | haute | #9 | `route-commandes.test.ts` |
+| R14 | données réservées à la gestion | haute | #9 pour le journal du serveur, reste la connexion | `route-commandes.test.ts` |
 | R15 | effacement après la vente | haute | | |
 | R16 | aucune donnée réelle dans le dépôt | haute | | |
 | R17 | envoi reçu deux fois | haute | | |

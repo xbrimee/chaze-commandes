@@ -33,6 +33,7 @@ Pour repartir d'une base de développement vide, arrêter l'API, supprimer le do
 |---|---|
 | `GET /api/sante` | `{ "statut": "ok" }` si l'API fonctionne |
 | `GET /api/vente` | la vente ouverte, ou un 404 `AUCUNE_VENTE` |
+| `POST /api/commandes` | 201 avec les lignes et le total, ou un refus |
 
 Exemple de réponse de `GET /api/vente` :
 
@@ -48,5 +49,24 @@ Exemple de réponse de `GET /api/vente` :
 ```
 
 `dateLimite` est en heure universelle : ici, le jeudi 7 à 18 h 00 à Tahiti. `commandesOuvertes` passe à `false` à cette heure, ou quand il ne reste plus de part (R04).
+
+Exemple de demande pour `POST /api/commandes` :
+
+```json
+{
+  "cleEnvoi": "3f0c2a9e-5b1d-4c7a-9e42-8d6f1b2a7c30",
+  "nomClient": "Client Exemple",
+  "telephone": "87000000",
+  "remise": "fare",
+  "lieuDepose": "Devant le magasin",
+  "lignes": [{ "formuleId": 1, "quantite": 2 }]
+}
+```
+
+| Refus | Statut | Codes |
+|---|---|---|
+| demande à corriger | 400 | `DEMANDE_INVALIDE`, `LIEU_MANQUANT`, `COMMANDE_VIDE`, `QUANTITE_INVALIDE`, `FORMULE_INCONNUE`, `FORMULE_EN_DOUBLE` |
+| aucune vente ouverte | 404 | `AUCUNE_VENTE` |
+| limite passée, ou pas assez de parts | 409 | `COMMANDES_FERMEES`, `PARTS_INSUFFISANTES` |
 
 Une erreur a toujours la forme `{ "code": "...", "message": "..." }`.

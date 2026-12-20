@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import type { Base } from './base/base.ts'
 import { gererErreur, routeInconnue } from './erreurs.ts'
+import { commandes } from './routes/commandes.ts'
 import { sante } from './routes/sante.ts'
 import { vente } from './routes/vente.ts'
 
@@ -19,6 +20,7 @@ export function creerApp({ base, maintenant = () => new Date() }: Options) {
 
   app.route('/api/sante', sante)
   app.route('/api/vente', vente(base, maintenant))
+  app.route('/api/commandes', commandes(base, maintenant))
 
   app.notFound(routeInconnue)
   app.onError(gererErreur)

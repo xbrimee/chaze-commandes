@@ -99,11 +99,8 @@ function expliquerRefus(vente: VenteOuverte | null, maintenant: Date) {
   if (maintenant >= vente.dateLimite) {
     return new CommandeRefusee('COMMANDES_FERMEES', 'Les commandes sont fermées.')
   }
-  const { partsRestantes } = vente
-  return new CommandeRefusee(
-    'PARTS_INSUFFISANTES',
-    partsRestantes === 0
-      ? 'Il ne reste plus de part.'
-      : `Il ne reste que ${partsRestantes} part${partsRestantes > 1 ? 's' : ''}.`,
-  )
+  const restantes = vente.partsRestantes
+  const reste =
+    restantes === 0 ? 'plus de part' : restantes === 1 ? "qu'une part" : `que ${restantes} parts`
+  return new CommandeRefusee('PARTS_INSUFFISANTES', `Il ne reste ${reste}.`)
 }
