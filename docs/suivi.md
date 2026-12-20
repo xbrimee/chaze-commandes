@@ -11,7 +11,7 @@ Ce tableau relie chaque règle à la tâche qui la réalise et au test qui la v�
 | R05 | une seule vente ouverte | moyenne | #7 | `base.test.ts` |
 | R06 | au moins une part | haute | #8 | `commande.test.ts` |
 | R07 | refus en entier | haute | #9 | `enregistrement.test.ts` |
-| R08 | jamais sous zéro | haute | | |
+| R08 | jamais sous zéro | haute | #6, #10 | `base.test.ts`, `simultane.test.ts` |
 | R09 | total calculé par le serveur | haute | #8, #9 | `commande.test.ts`, `route-commandes.test.ts` |
 | R10 | montants entiers en XPF | haute | #6, #8 | `base.test.ts`, `commande.test.ts` |
 | R11 | retrait ou livraison | haute | #9 | `enregistrement.test.ts`, `route-commandes.test.ts` |
