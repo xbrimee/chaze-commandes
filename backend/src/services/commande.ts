@@ -1,4 +1,11 @@
-import type { Formule } from '../depots/vente.ts'
+import type { Base } from '../base/base.ts'
+import { ajouterCommande, type Commande } from '../depots/commande.ts'
+import {
+  reserverParts,
+  trouverVenteOuverte,
+  type Formule,
+  type VenteOuverte,
+} from '../depots/vente.ts'
 
 // Bien plus que le stock d'une vente. Au-delà, un total pourrait devenir inexact.
 const QUANTITE_MAX = 1000
@@ -49,4 +56,54 @@ export function calculerCommande(demande: LigneDemandee[], formules: Formule[]) 
     0,
   )
   return { lignes, totalXpf }
+}
+
+export type DemandeCommande = Pick<
+  Commande,
+  'cleEnvoi' | 'nomClient' | 'telephone' | 'remise' | 'lieuDepose'
+> & { lignes: LigneDemandee[] }
+
+/**
+ * Réserve les parts et enregistre la commande dans une seule transaction :
+ * un refus ou une erreur annule tout (R07).
+ */
+export async function enregistrerCommande(base: Base, demande: DemandeCommande, maintenant: Date) {
+  if (demande.remise !== 'maroe' && !demande.lieuDepose?.trim()) {
+    throw new CommandeRefusee('LIEU_MANQUANT', 'Précisez où déposer votre commande.')
+  }
+  return base.transaction(async (connexion) => {
+    const vente = await trouverVenteOuverte(connexion)
+    if (!vente) throw expliquerRefus(null, maintenant)
+
+    const commande = calculerCommande(demande.lignes, vente.formules)
+    const parts = commande.lignes.reduce((total, { quantite }) => total + quantite, 0)
+
+    if (!(await reserverParts(connexion, vente.id, parts, maintenant))) {
+      // La vente est relue : un autre client a pu prendre des parts entre-temps.
+      throw expliquerRefus(await trouverVenteOuverte(connexion), maintenant)
+    }
+    await ajouterCommande(connexion, {
+      ...demande,
+      ...commande,
+      venteId: vente.id,
+      creeeLe: maintenant,
+    })
+    return commande
+  })
+}
+
+function expliquerRefus(vente: VenteOuverte | null, maintenant: Date) {
+  if (!vente) {
+    return new CommandeRefusee('AUCUNE_VENTE', "Aucune vente n'est ouverte pour le moment.")
+  }
+  if (maintenant >= vente.dateLimite) {
+    return new CommandeRefusee('COMMANDES_FERMEES', 'Les commandes sont fermées.')
+  }
+  const { partsRestantes } = vente
+  return new CommandeRefusee(
+    'PARTS_INSUFFISANTES',
+    partsRestantes === 0
+      ? 'Il ne reste plus de part.'
+      : `Il ne reste que ${partsRestantes} part${partsRestantes > 1 ? 's' : ''}.`,
+  )
 }
