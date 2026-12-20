@@ -1,6 +1,8 @@
 /** Ce dont les dépôts ont besoin pour interroger PostgreSQL. */
 export type Connexion = {
   query<Ligne>(sql: string, valeurs?: unknown[]): Promise<{ rows: Ligne[] }>
+  /** Pour un fichier SQL entier, sans valeur à transmettre. */
+  exec(sql: string): Promise<unknown>
 }
 
 /**

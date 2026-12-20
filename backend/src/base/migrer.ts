@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { PGlite } from '@electric-sql/pglite'
+import type { Base } from './base.ts'
 
 const DOSSIER = fileURLToPath(new URL('../../migrations', import.meta.url))
 
@@ -10,7 +10,7 @@ const DOSSIER = fileURLToPath(new URL('../../migrations', import.meta.url))
  * Applique, dans l'ordre de leur numéro, les fichiers SQL que la base n'a pas
  * encore reçus. Renvoie les noms des fichiers appliqués.
  */
-export async function migrer(base: PGlite, dossier = DOSSIER): Promise<string[]> {
+export async function migrer(base: Base, dossier = DOSSIER): Promise<string[]> {
   await base.exec(`CREATE TABLE IF NOT EXISTS migration (
     nom text PRIMARY KEY,
     empreinte text NOT NULL,
