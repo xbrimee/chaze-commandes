@@ -12,12 +12,37 @@ export type Commande = {
   lignes: { formuleId: number; quantite: number; prixUnitaireXpf: number }[]
 }
 
-/** À appeler dans une transaction : la commande et ses lignes vont ensemble. */
+/** Les lignes et le total de la commande créée par cet envoi, ou null (R17). */
+export async function trouverCommande(
+  connexion: Connexion,
+  cleEnvoi: string,
+): Promise<Pick<Commande, 'lignes' | 'totalXpf'> | null> {
+  const { rows } = await connexion.query<{ id: number; totalXpf: number }>(
+    'SELECT id, total_xpf AS "totalXpf" FROM commande WHERE cle_envoi = $1',
+    [cleEnvoi],
+  )
+  const commande = rows[0]
+  if (!commande) return null
+
+  const { rows: lignes } = await connexion.query<Commande['lignes'][number]>(
+    `SELECT formule_id AS "formuleId", quantite, prix_unitaire_xpf AS "prixUnitaireXpf"
+     FROM ligne WHERE commande_id = $1 ORDER BY formule_id`,
+    [commande.id],
+  )
+  return { lignes, totalXpf: commande.totalXpf }
+}
+
+/**
+ * À appeler dans une transaction : la commande et ses lignes vont ensemble.
+ * Renvoie false si cet envoi a déjà créé une commande. Quand le même envoi
+ * arrive deux fois au même instant, la base fait attendre le deuxième (R17).
+ */
 export async function ajouterCommande(connexion: Connexion, commande: Commande) {
   const { rows } = await connexion.query<{ id: number }>(
     `INSERT INTO commande
        (vente_id, cle_envoi, nom_client, telephone, remise, lieu_depose, total_xpf, creee_le)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+     ON CONFLICT (cle_envoi) DO NOTHING RETURNING id`,
     [
       commande.venteId,
       commande.cleEnvoi,
@@ -29,11 +54,15 @@ export async function ajouterCommande(connexion: Connexion, commande: Commande) 
       commande.creeeLe,
     ],
   )
+  const ajoutee = rows[0]
+  if (!ajoutee) return false
+
   for (const ligne of commande.lignes) {
     await connexion.query(
       `INSERT INTO ligne (commande_id, formule_id, vente_id, quantite, prix_unitaire_xpf)
        VALUES ($1, $2, $3, $4, $5)`,
-      [rows[0]!.id, ligne.formuleId, commande.venteId, ligne.quantite, ligne.prixUnitaireXpf],
+      [ajoutee.id, ligne.formuleId, commande.venteId, ligne.quantite, ligne.prixUnitaireXpf],
     )
   }
+  return true
 }
