@@ -20,7 +20,7 @@ Ce tableau relie chaque règle à la tâche qui la réalise et au test qui la v�
 | R14 | données réservées à la gestion | haute | #9 pour le journal du serveur, reste la connexion | `route-commandes.test.ts` |
 | R15 | effacement après la vente | haute | | |
 | R16 | aucune donnée réelle dans le dépôt | haute | | |
-| R17 | envoi reçu deux fois | haute | | |
+| R17 | envoi reçu deux fois | haute | #11 | `enregistrement.test.ts`, `route-commandes.test.ts`, `simultane.test.ts` |
 | R18 | prix gardé | moyenne | #9 | `enregistrement.test.ts` |
 | R19 | annulation par le client jusqu'à la veille | moyenne | | |
 

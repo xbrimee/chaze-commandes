@@ -1,5 +1,5 @@
 import type { Base } from '../base/base.ts'
-import { ajouterCommande, type Commande } from '../depots/commande.ts'
+import { ajouterCommande, trouverCommande, type Commande } from '../depots/commande.ts'
 import {
   reserverParts,
   trouverVenteOuverte,
@@ -64,31 +64,37 @@ export type DemandeCommande = Pick<
 > & { lignes: LigneDemandee[] }
 
 /**
- * Réserve les parts et enregistre la commande dans une seule transaction :
- * un refus ou une erreur annule tout (R07).
+ * Enregistre la commande et réserve les parts dans une seule transaction :
+ * un refus ou une erreur annule tout (R07). Un envoi déjà reçu retrouve sa
+ * commande, même si la vente est fermée ou épuisée depuis (R17).
  */
 export async function enregistrerCommande(base: Base, demande: DemandeCommande, maintenant: Date) {
-  if (demande.remise !== 'maroe' && !demande.lieuDepose?.trim()) {
-    throw new CommandeRefusee('LIEU_MANQUANT', 'Précisez où déposer votre commande.')
-  }
   return base.transaction(async (connexion) => {
+    const dejaEnregistree = await trouverCommande(connexion, demande.cleEnvoi)
+    if (dejaEnregistree) return dejaEnregistree
+
+    if (demande.remise !== 'maroe' && !demande.lieuDepose?.trim()) {
+      throw new CommandeRefusee('LIEU_MANQUANT', 'Précisez où déposer votre commande.')
+    }
     const vente = await trouverVenteOuverte(connexion)
     if (!vente) throw expliquerRefus(null, maintenant)
 
     const commande = calculerCommande(demande.lignes, vente.formules)
     const parts = commande.lignes.reduce((total, { quantite }) => total + quantite, 0)
 
-    if (!(await reserverParts(connexion, vente.id, parts, maintenant))) {
-      // La vente est relue : un autre client a pu prendre des parts entre-temps.
-      throw expliquerRefus(await trouverVenteOuverte(connexion), maintenant)
-    }
-    await ajouterCommande(connexion, {
+    // Avant de réserver : un envoi en double ne doit retirer aucune part.
+    const ajoutee = await ajouterCommande(connexion, {
       ...demande,
       ...commande,
       venteId: vente.id,
       creeeLe: maintenant,
     })
-    return commande
+    if (ajoutee && !(await reserverParts(connexion, vente.id, parts, maintenant))) {
+      // La vente est relue : un autre client a pu prendre des parts entre-temps.
+      throw expliquerRefus(await trouverVenteOuverte(connexion), maintenant)
+    }
+    // Lue dans la base, la réponse est la même pour les deux envois.
+    return (await trouverCommande(connexion, demande.cleEnvoi))!
   })
 }
 

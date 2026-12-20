@@ -105,10 +105,10 @@ describe('Enregistrer une commande', () => {
     await expect(commander()).rejects.toMatchObject({ message: 'Il ne reste plus de part.' })
   })
 
-  it("R07 : rend les parts si l'enregistrement échoue ensuite", async () => {
+  it("R07 : ne change rien si la base refuse l'enregistrement", async () => {
     await creerVente(base)
 
-    // La base refuse un lieu de dépose pour un retrait, après la réservation.
+    // La base refuse un lieu de dépose pour un retrait.
     await expect(commander({ lieuDepose: 'Fitii' })).rejects.toThrow(/lieu_depose/)
 
     expect(await lireEtat()).toEqual({ restantes: 12, commandes: 0 })
@@ -138,6 +138,72 @@ describe('Enregistrer une commande', () => {
     await creerVente(base, { etat: 'fermee' })
 
     await expect(commander()).rejects.toMatchObject({ code: 'AUCUNE_VENTE' })
+  })
+
+  it('R17 : le même envoi reçu deux fois crée une seule commande', async () => {
+    await creerVente(base)
+    const envoi = {
+      cleEnvoi: randomUUID(),
+      lignes: [
+        { formuleId: SANS_RIZ, quantite: 1 },
+        { formuleId: AVEC_RIZ, quantite: 2 },
+      ],
+    }
+
+    const premiere = await commander(envoi)
+    const deuxieme = await commander(envoi)
+
+    expect(deuxieme).toEqual(premiere)
+    expect(await lireEtat()).toEqual({ restantes: 9, commandes: 1 })
+  })
+
+  it('R17 : confirme encore la commande quand la vente est épuisée, puis fermée', async () => {
+    await creerVente(base, { restantes: 1 })
+    const cleEnvoi = randomUUID()
+    const premiere = await commander({ cleEnvoi })
+
+    expect(await commander({ cleEnvoi }, '2027-01-07T18:01:00-10:00')).toEqual(premiere)
+    await base.query("UPDATE vente SET etat = 'fermee'")
+    expect(await commander({ cleEnvoi })).toEqual(premiere)
+
+    expect(await lireEtat()).toEqual({ restantes: 0, commandes: 1 })
+  })
+
+  it('R17 : avec la même clé mais un contenu différent, la première commande compte', async () => {
+    await creerVente(base)
+    const cleEnvoi = randomUUID()
+    const premiere = await commander({ cleEnvoi })
+
+    const changee = await commander({
+      cleEnvoi,
+      remise: 'fare',
+      lieuDepose: null,
+      lignes: [{ formuleId: SANS_RIZ, quantite: 3 }],
+    })
+
+    expect(changee).toEqual(premiere)
+    expect(await lireEtat()).toEqual({ restantes: 11, commandes: 1 })
+  })
+
+  it('R17 : deux envois différents du même client créent deux commandes', async () => {
+    await creerVente(base)
+
+    await commander()
+    await commander()
+
+    expect(await lireEtat()).toEqual({ restantes: 10, commandes: 2 })
+  })
+
+  it('R17 : un envoi refusé peut être renvoyé avec moins de parts', async () => {
+    await creerVente(base, { restantes: 1 })
+    const cleEnvoi = randomUUID()
+
+    await expect(
+      commander({ cleEnvoi, lignes: [{ formuleId: AVEC_RIZ, quantite: 2 }] }),
+    ).rejects.toMatchObject({ code: 'PARTS_INSUFFISANTES' })
+    await commander({ cleEnvoi })
+
+    expect(await lireEtat()).toEqual({ restantes: 0, commandes: 1 })
   })
 
   it("R18 : changer le prix d'une formule ne change pas une commande déjà passée", async () => {

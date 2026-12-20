@@ -80,6 +80,18 @@ describe('POST /api/commandes', () => {
     ])
   })
 
+  it('R17 : répond la même chose au même envoi reçu deux fois', async () => {
+    await creerVente(base)
+    const cleEnvoi = randomUUID()
+
+    const premiere = await envoyer({ cleEnvoi })
+    const deuxieme = await envoyer({ cleEnvoi })
+
+    expect(deuxieme.status).toBe(premiere.status)
+    expect(await deuxieme.json()).toEqual(await premiere.json())
+    expect(await lireCommandes()).toHaveLength(1)
+  })
+
   it.each(['88 12 34 56', '89.12.34.56', '+689 87 12 34 56', '0068987123456'])(
     'R13 : accepte le téléphone %s et ne garde que ses 8 chiffres',
     async (telephone) => {
