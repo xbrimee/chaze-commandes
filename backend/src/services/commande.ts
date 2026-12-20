@@ -67,7 +67,10 @@ export type DemandeCommande = Pick<
  * Réserve les parts et enregistre la commande dans une seule transaction :
  * un refus ou une erreur annule tout (R07).
  */
-export function enregistrerCommande(base: Base, demande: DemandeCommande, maintenant: Date) {
+export async function enregistrerCommande(base: Base, demande: DemandeCommande, maintenant: Date) {
+  if (demande.remise !== 'maroe' && !demande.lieuDepose?.trim()) {
+    throw new CommandeRefusee('LIEU_MANQUANT', 'Précisez où déposer votre commande.')
+  }
   return base.transaction(async (connexion) => {
     const vente = await trouverVenteOuverte(connexion)
     if (!vente) throw expliquerRefus(null, maintenant)
