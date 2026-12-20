@@ -69,13 +69,13 @@ export type DemandeCommande = Pick<
  * commande, même si la vente est fermée ou épuisée depuis (R17).
  */
 export async function enregistrerCommande(base: Base, demande: DemandeCommande, maintenant: Date) {
-  if (demande.remise !== 'maroe' && !demande.lieuDepose?.trim()) {
-    throw new CommandeRefusee('LIEU_MANQUANT', 'Précisez où déposer votre commande.')
-  }
   return base.transaction(async (connexion) => {
     const dejaEnregistree = await trouverCommande(connexion, demande.cleEnvoi)
     if (dejaEnregistree) return dejaEnregistree
 
+    if (demande.remise !== 'maroe' && !demande.lieuDepose?.trim()) {
+      throw new CommandeRefusee('LIEU_MANQUANT', 'Précisez où déposer votre commande.')
+    }
     const vente = await trouverVenteOuverte(connexion)
     if (!vente) throw expliquerRefus(null, maintenant)
 

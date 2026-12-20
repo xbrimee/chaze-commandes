@@ -169,6 +169,22 @@ describe('Enregistrer une commande', () => {
     expect(await lireEtat()).toEqual({ restantes: 0, commandes: 1 })
   })
 
+  it('R17 : avec la même clé mais un contenu différent, la première commande compte', async () => {
+    await creerVente(base)
+    const cleEnvoi = randomUUID()
+    const premiere = await commander({ cleEnvoi })
+
+    const changee = await commander({
+      cleEnvoi,
+      remise: 'fare',
+      lieuDepose: null,
+      lignes: [{ formuleId: SANS_RIZ, quantite: 3 }],
+    })
+
+    expect(changee).toEqual(premiere)
+    expect(await lireEtat()).toEqual({ restantes: 11, commandes: 1 })
+  })
+
   it('R17 : deux envois différents du même client créent deux commandes', async () => {
     await creerVente(base)
 
