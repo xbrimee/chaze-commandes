@@ -20,7 +20,7 @@ PGlite est une version légère de PostgreSQL qui tourne dans Node. Les tests v�
 
 Écarté : des dépôts de données écrits une deuxième fois en mémoire, pour les tests. Il faut les tenir à jour, et ils ne se comportent pas exactement comme la base.
 
-Limite : PGlite n'a qu'une connexion. Le cas de deux clients au même instant (R08) sera aussi testé sur un PostgreSQL complet, dans GitHub Actions.
+Limite : PGlite n'a qu'une connexion. Les commandes au même instant (R08) sont donc testées sur un PostgreSQL complet, dans GitHub Actions. Sur un ordinateur sans cette base, ces tests sont ignorés.
 
 ## D04 : Node exécute directement le TypeScript
 

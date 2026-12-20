@@ -27,6 +27,8 @@ L'API met la base de développement à jour à son démarrage. Cette base, dans 
 
 Pour repartir d'une base de développement vide, arrêter l'API, supprimer le dossier `donnees/`, puis relancer `npm run dev`.
 
+Les tests de `simultane.test.ts` demandent un PostgreSQL complet, dont l'adresse est dans `TEST_DATABASE_URL`. Ils vident cette base. Sans adresse, ils sont ignorés, sauf sur GitHub, qui lance sa propre base.
+
 ## Routes
 
 | Route | Réponse |

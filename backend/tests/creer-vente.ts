@@ -1,9 +1,9 @@
-import type { PGlite } from '@electric-sql/pglite'
+import type { Connexion } from '../src/base/base.ts'
 
 type Valeurs = { plat?: string; etat?: string; restantes?: number }
 
 /** Une vente du vendredi 8, limite la veille à 18 h, avec ses deux formules. */
-export async function creerVente(base: PGlite, valeurs: Valeurs = {}) {
+export async function creerVente(base: Connexion, valeurs: Valeurs = {}) {
   const { plat = 'Porc au caramel', etat = 'ouverte', restantes = 12 } = valeurs
   const { rows } = await base.query<{ id: number }>(
     `INSERT INTO vente (plat, date_vente, date_limite, parts_total, parts_restantes, etat)
