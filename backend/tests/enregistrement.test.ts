@@ -114,6 +114,15 @@ describe('Enregistrer une commande', () => {
     expect(await lireEtat()).toEqual({ restantes: 12, commandes: 0 })
   })
 
+  it.each([null, '', '   '])('R11 : refuse une livraison déposée à « %s »', async (lieuDepose) => {
+    await creerVente(base)
+
+    await expect(commander({ remise: 'fare', lieuDepose })).rejects.toMatchObject({
+      code: 'LIEU_MANQUANT',
+    })
+    expect(await lireEtat()).toEqual({ restantes: 12, commandes: 0 })
+  })
+
   it('R04 : accepte une commande à 17 h 59, la refuse à 18 h 00', async () => {
     await creerVente(base)
 
