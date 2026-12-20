@@ -12,6 +12,19 @@ jobs:
   verifier:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      # Le PostgreSQL complet des tests simultanés (D03). Il disparaît à la fin.
+      postgres:
+        image: postgres:19-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -23,4 +36,6 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+        env:
+          TEST_DATABASE_URL: postgres://postgres@localhost:5432/postgres
       - run: npm run build
