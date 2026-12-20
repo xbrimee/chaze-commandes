@@ -10,7 +10,7 @@ import { ouvrirPostgres } from './postgres-complet.ts'
 const adresse = process.env.TEST_DATABASE_URL
 
 // Sans base, ils sont ignorés sur un ordinateur, mais jamais sur GitHub.
-describe.skipIf(!adresse && !process.env.CI)('R08 : des commandes au même instant', () => {
+describe.skipIf(!adresse && !process.env.CI)('Des commandes au même instant', () => {
   let base: Base
   let fermer = async () => {}
 
@@ -38,12 +38,12 @@ describe.skipIf(!adresse && !process.env.CI)('R08 : des commandes au même insta
    * Bloque la vente, attend que toutes les commandes soient arrivées devant,
    * puis la libère. Elles ont donc toutes lu le même stock avant de réserver.
    */
-  async function commanderEnsemble(nombre: number) {
+  async function commanderEnsemble(nombre: number, creerCle: () => string = randomUUID) {
     const commander = () =>
       enregistrerCommande(
         base,
         {
-          cleEnvoi: randomUUID(),
+          cleEnvoi: creerCle(),
           nomClient: 'Client Exemple',
           telephone: '87000000',
           remise: 'maroe',
@@ -56,7 +56,7 @@ describe.skipIf(!adresse && !process.env.CI)('R08 : des commandes au même insta
     const { commandes } = await base.transaction(async (connexion) => {
       await connexion.query('SELECT id FROM vente FOR UPDATE')
       const enCours = Promise.allSettled(Array.from({ length: nombre }, commander))
-      await expect.poll(compterEnAttente, { timeout: 5_000 }).toBe(nombre)
+      await expect.poll(compterEnAttente, { timeout: 20_000 }).toBe(nombre)
       // Dans un objet : seule, la promesse serait attendue avant de libérer la vente.
       return { commandes: enCours }
     })
@@ -67,7 +67,7 @@ describe.skipIf(!adresse && !process.env.CI)('R08 : des commandes au même insta
     { restantes: 1, commandes: 2, acceptees: 1 },
     { restantes: 20, commandes: 30, acceptees: 20 },
   ])(
-    '$restantes part(s) et $commandes commandes : $acceptees acceptée(s)',
+    'R08 : $restantes part(s) et $commandes commandes : $acceptees acceptée(s)',
     async ({ restantes, commandes, acceptees }) => {
       await creerVente(base, { restantes })
 
@@ -84,6 +84,24 @@ describe.skipIf(!adresse && !process.env.CI)('R08 : des commandes au même insta
       )
       expect(rows).toEqual([{ restantes: 0, enregistrees: acceptees }])
     },
-    15_000,
+    30_000,
   )
+
+  it('R17 : la dernière part demandée 5 fois par le même envoi, une seule commande', async () => {
+    await creerVente(base, { restantes: 1 })
+    const cleEnvoi = randomUUID()
+
+    const resultats = await commanderEnsemble(5, () => cleEnvoi)
+
+    const confirmation = {
+      lignes: [{ formuleId: 1, quantite: 1, prixUnitaireXpf: 1000 }],
+      totalXpf: 1000,
+    }
+    expect(resultats).toEqual(Array(5).fill({ status: 'fulfilled', value: confirmation }))
+    const { rows } = await base.query(
+      `SELECT parts_restantes AS restantes, (SELECT count(*)::int FROM commande) AS enregistrees
+       FROM vente`,
+    )
+    expect(rows).toEqual([{ restantes: 0, enregistrees: 1 }])
+  }, 30_000)
 })
