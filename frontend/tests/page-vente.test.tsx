@@ -114,6 +114,20 @@ describe('La page de la vente', () => {
     expect(await screen.findByRole('heading', { name: 'La vente n’a pas pu être chargée' })).toBeDefined()
   })
 
+  it.each([
+    ['rien', null],
+    ['une vente sans formules', { ...VENTE, formules: undefined }],
+    ['une date limite illisible', { ...VENTE, dateLimite: 'demain' }],
+    ['un jour de vente « infinity »', { ...VENTE, dateVente: 'infinity' }],
+    ['une livraison sans prix', { ...VENTE, livraison: { offerteDes: 3 } }],
+  ])('propose de réessayer quand le serveur renvoie %s', async (_nom, corps) => {
+    repondre(json(corps))
+
+    render(<PageVente />)
+
+    expect(await screen.findByRole('button', { name: 'Réessayer' })).toBeDefined()
+  })
+
   it('propose de réessayer sans réseau, puis affiche la vente', async () => {
     const appels = repondre(new TypeError('Failed to fetch'), json(VENTE))
 
