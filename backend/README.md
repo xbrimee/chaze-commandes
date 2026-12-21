@@ -8,6 +8,7 @@ Depuis la racine du projet :
 npm install        # la première fois
 npm run dev        # lance l'API sur http://localhost:3000, et le site
 npm run migrer     # met à jour la base de développement sans lancer l'API
+npm run exemple    # ouvre une vente d'exemple dans la base de développement
 npm run verifier   # lint, types, tests et construction, comme sur GitHub
 ```
 
@@ -24,6 +25,8 @@ npm run verifier   # lint, types, tests et construction, comme sur GitHub
 | `tests/` | les tests, avec Vitest |
 
 L'API met la base de développement à jour à son démarrage. Cette base, dans `donnees/`, n'accepte qu'un programme à la fois : arrêter l'API avant `npm run migrer`.
+
+`npm run exemple` ouvre une vente fictive (« Porc au caramel », 20 parts, avec ou sans riz, livraison à 100 F offerte dès 3 parts). Ses commandes ferment dans 7 jours à 20 h, heure de Tahiti. La relancer ferme la vente ouverte et en ouvre une nouvelle. Comme `npm run migrer`, elle demande d'arrêter l'API avant.
 
 Pour repartir d'une base de développement vide, arrêter l'API, supprimer le dossier `donnees/`, puis relancer `npm run dev`.
 
