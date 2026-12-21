@@ -30,10 +30,11 @@ Ces scénarios sont joués en entier avant chaque vente.
 
 | Scénario | Départ | Action | Résultat attendu |
 |---|---|---|---|
-| S1 | 3 parts restantes | commander 2 parts avec riz | commande enregistrée à 2 000 F, 1 part restante |
+| S1 | 3 parts restantes | commander 2 parts avec riz, retirées à Maroe | commande enregistrée à 2 000 F, 1 part restante |
 | S2 | 1 part restante | commander 2 parts | refus expliqué, toujours 1 part restante |
 | S3 | 1 part restante | deux téléphones commandent en même temps | une commande enregistrée, une refusée, 0 part |
 | S4 | commande de 2 parts | l'annuler depuis la gestion | 2 parts rendues |
 | S5 | date limite passée | ouvrir la page de commande | commandes fermées, aucun formulaire |
-| S6 | commande de 1 part, veille de la vente | le client l'annule depuis son lien | 1 part rendue |
-| S7 | commande de 1 part, jour de la vente | le client essaie de l'annuler | refus expliqué, commande gardée |
+| S6 | commande de 1 part, avant la date limite | le client l'annule depuis son lien | 1 part rendue |
+| S7 | commande de 1 part, date limite passée | le client essaie de l'annuler | refus expliqué, commande gardée |
+| S8 | livraison à 100 F, offerte dès 3 parts | commander 2 parts livrées, puis 3 parts livrées | 2 100 F, puis livraison offerte |
