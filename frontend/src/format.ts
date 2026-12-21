@@ -38,6 +38,9 @@ export function limite(iso: string) {
   return `${jour(TAHITI).format(date)}, ${horaire}`
 }
 
+/** 1 donne « 1 part », 3 donne « 3 parts ». */
+const enParts = (n: number) => `${n}${_}part${n > 1 ? 's' : ''}`
+
 export function partsRestantes(parts: number) {
   if (parts === 0) return 'Plus de part'
   return parts === 1 ? `1${_}part restante` : `${parts}${_}parts restantes`
@@ -46,6 +49,6 @@ export function partsRestantes(parts: number) {
 /** R11 : le prix de la livraison, et quand elle est offerte. */
 export function livraison({ fraisXpf, offerteDes }: Livraison) {
   if (fraisXpf === 0) return 'Livraison offerte vers Fare et Parea.'
-  const offerte = offerteDes === null ? '' : `, offerte dès ${offerteDes}${_}parts`
+  const offerte = offerteDes === null ? '' : `, offerte dès ${enParts(offerteDes)}`
   return `Livraison vers Fare et Parea : ${prix(fraisXpf)}${offerte}.`
 }
