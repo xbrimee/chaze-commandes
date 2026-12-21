@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PageVente } from '../src/PageVente.tsx'
 import type { Vente } from '../src/vente.ts'
@@ -52,11 +52,11 @@ describe('La page de la vente', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Porc au caramel' })).toBeDefined()
     expect(appels).toHaveBeenCalledWith('/api/vente')
     expect(screen.getByText('Vendredi 8 janvier')).toBeDefined()
-    const formules = screen.getAllByRole('listitem').map((ligne) => ligne.textContent)
-    expect(formules.map((texte) => texte.replace(/\s+/g, ' '))).toEqual([
-      'Avec riz 1 000 F',
-      'Sans riz 1 300 F',
-    ])
+    const [avecRiz, sansRiz] = screen.getAllByRole('listitem')
+    expect(within(avecRiz!).getByText('Avec riz')).toBeDefined()
+    expect(within(avecRiz!).getByText('1 000 F')).toBeDefined()
+    expect(within(sansRiz!).getByText('Sans riz')).toBeDefined()
+    expect(within(sansRiz!).getByText('1 300 F')).toBeDefined()
   })
 
   it('R04 : donne les parts restantes et la date limite en heure de Tahiti', async () => {
@@ -136,5 +136,61 @@ describe('La page de la vente', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Porc au caramel' })).toBeDefined()
     expect(appels).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('Choisir ses parts', () => {
+  const bouton = (nom: string) => screen.getByRole('button', { name: nom })
+
+  it('R09 : « Commander » montre le total des parts choisies', async () => {
+    repondre(json(VENTE))
+    render(<PageVente />)
+    await screen.findByRole('heading', { level: 1 })
+
+    fireEvent.click(bouton('Ajouter une part avec riz'))
+    fireEvent.click(bouton('Ajouter une part avec riz'))
+    fireEvent.click(bouton('Ajouter une part sans riz'))
+
+    expect(screen.getByRole('status', { name: 'Parts avec riz' }).textContent).toBe('2')
+    expect(screen.getByRole('button', { name: /^Commander/ }).textContent).toMatch(/3\s300\sF/)
+  })
+
+  it('R06 : sans part choisie, « Commander » explique qu’il en faut une', async () => {
+    repondre(json(VENTE))
+    render(<PageVente />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Commander' }))
+
+    expect(screen.getByRole('alert').textContent).toBe('Choisissez au moins une part.')
+  })
+
+  it('R06 : le message disparaît dès qu’une part est choisie', async () => {
+    repondre(json(VENTE))
+    render(<PageVente />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Commander' }))
+
+    fireEvent.click(bouton('Ajouter une part sans riz'))
+
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('R06 : « − » est bloqué à 0 part', async () => {
+    repondre(json(VENTE))
+    render(<PageVente />)
+    await screen.findByRole('heading', { level: 1 })
+
+    expect(bouton('Retirer une part avec riz').hasAttribute('disabled')).toBe(true)
+  })
+
+  it('R07 : « + » est bloqué quand toutes les parts restantes sont choisies', async () => {
+    repondre(json({ ...VENTE, partsRestantes: 2 }))
+    render(<PageVente />)
+    await screen.findByRole('heading', { level: 1 })
+
+    fireEvent.click(bouton('Ajouter une part avec riz'))
+    fireEvent.click(bouton('Ajouter une part sans riz'))
+
+    expect(bouton('Ajouter une part avec riz').hasAttribute('disabled')).toBe(true)
+    expect(bouton('Ajouter une part sans riz').hasAttribute('disabled')).toBe(true)
   })
 })
