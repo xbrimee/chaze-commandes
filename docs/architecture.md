@@ -38,6 +38,8 @@ erDiagram
     int parts_total
     int parts_restantes
     string etat
+    int frais_livraison_xpf
+    int livraison_offerte_des
   }
   FORMULE {
     string nom
@@ -50,6 +52,7 @@ erDiagram
     string remise
     string lieu_depose
     string etat
+    int frais_livraison_xpf
     int total_xpf
     datetime creee_le
   }
@@ -60,7 +63,7 @@ erDiagram
   }
 ```
 
-Une ligne porte aussi `vente_id` : la base vérifie ainsi que la commande et la formule sont de la même vente. `prix_unitaire_xpf` est copié dans la ligne au moment de la commande (R18). `cle_envoi` est unique : elle permet de reconnaître un envoi reçu deux fois (R17).
+Une ligne porte aussi `vente_id` : la base vérifie ainsi que la commande et la formule sont de la même vente. `prix_unitaire_xpf` est copié dans la ligne, et les frais de livraison dans la commande, au moment de la commande (R18). `cle_envoi` est unique : elle permet de reconnaître un envoi reçu deux fois (R17).
 
 ## La vie d'une commande
 

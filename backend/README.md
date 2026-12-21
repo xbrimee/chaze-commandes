@@ -35,7 +35,7 @@ Les tests de `simultane.test.ts` demandent un PostgreSQL complet, dont l'adresse
 |---|---|
 | `GET /api/sante` | `{ "statut": "ok" }` si l'API fonctionne |
 | `GET /api/vente` | la vente ouverte, ou un 404 `AUCUNE_VENTE` |
-| `POST /api/commandes` | 201 avec les lignes et le total, ou un refus |
+| `POST /api/commandes` | 201 avec les lignes, les frais de livraison et le total, ou un refus |
 
 Exemple de réponse de `GET /api/vente` :
 
@@ -43,14 +43,17 @@ Exemple de réponse de `GET /api/vente` :
 {
   "plat": "Porc au caramel",
   "dateVente": "2027-01-08",
-  "dateLimite": "2027-01-08T04:00:00.000Z",
+  "dateLimite": "2027-01-07T06:00:00.000Z",
   "partsRestantes": 12,
   "formules": [{ "id": 1, "nom": "avec riz", "prixXpf": 1000 }],
+  "livraison": { "fraisXpf": 100, "offerteDes": 3 },
   "commandesOuvertes": true
 }
 ```
 
-`dateLimite` est en heure universelle : ici, le jeudi 7 à 18 h 00 à Tahiti. `commandesOuvertes` passe à `false` à cette heure, ou quand il ne reste plus de part (R04).
+`dateLimite` est en heure universelle : ici, le mercredi 6 à 20 h 00 à Tahiti. `commandesOuvertes` passe à `false` à cette heure, ou quand il ne reste plus de part (R04).
+
+Une livraison coûte `fraisXpf`, et elle est offerte dès `offerteDes` parts. Si `offerteDes` vaut `null`, elle n'est jamais offerte. Un retrait est toujours gratuit (R11).
 
 Exemple de demande pour `POST /api/commandes` :
 
@@ -62,6 +65,16 @@ Exemple de demande pour `POST /api/commandes` :
   "remise": "fare",
   "lieuDepose": "Devant le magasin",
   "lignes": [{ "formuleId": 1, "quantite": 2 }]
+}
+```
+
+Réponse : 2 parts livrées, la livraison n'est pas encore offerte.
+
+```json
+{
+  "lignes": [{ "formuleId": 1, "quantite": 2, "prixUnitaireXpf": 1000 }],
+  "fraisLivraisonXpf": 100,
+  "totalXpf": 2100
 }
 ```
 
