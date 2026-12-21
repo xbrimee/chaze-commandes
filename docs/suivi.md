@@ -6,15 +6,15 @@ Ce tableau relie chaque règle à la tâche qui la réalise et au test qui la v�
 |---|---|---|---|---|
 | R01 | un seul plat par vente | haute | #6 | `base.test.ts` |
 | R02 | nombre de parts fixé | haute | #6 | `base.test.ts` |
-| R03 | formules et prix | haute | #6, reste « au moins une formule » | `base.test.ts` |
-| R04 | date limite | haute | #7, #9 | `vente.test.ts`, `enregistrement.test.ts` |
+| R03 | formules et prix | haute | #6, #23, reste « au moins une formule » | `base.test.ts`, `page-vente.test.tsx` |
+| R04 | date limite | haute | #7, #9, #23 | `vente.test.ts`, `enregistrement.test.ts`, `format.test.ts`, `page-vente.test.tsx` |
 | R05 | une seule vente ouverte | moyenne | #7 | `base.test.ts` |
 | R06 | au moins une part | haute | #8 | `commande.test.ts` |
 | R07 | refus en entier | haute | #9 | `enregistrement.test.ts` |
 | R08 | jamais sous zéro | haute | #6, #10 | `base.test.ts`, `simultane.test.ts` |
 | R09 | total calculé par le serveur | haute | #8, #9, #21 | `commande.test.ts`, `route-commandes.test.ts` |
-| R10 | montants entiers en XPF | haute | #6, #8, #21 | `base.test.ts`, `commande.test.ts` |
-| R11 | retrait ou livraison, et ses frais | haute | #9, #21 | `base.test.ts`, `commande.test.ts`, `enregistrement.test.ts`, `route-commandes.test.ts` |
+| R10 | montants entiers en XPF | haute | #6, #8, #21, #23 | `base.test.ts`, `commande.test.ts`, `format.test.ts` |
+| R11 | retrait ou livraison, et ses frais | haute | #9, #21, #23 | `base.test.ts`, `commande.test.ts`, `enregistrement.test.ts`, `route-commandes.test.ts`, `format.test.ts`, `page-vente.test.tsx` |
 | R12 | annulation et parts rendues | moyenne | | |
 | R13 | données demandées | haute | #9 | `route-commandes.test.ts` |
 | R14 | données réservées à la gestion | haute | #9 pour le journal du serveur, reste la connexion | `route-commandes.test.ts` |

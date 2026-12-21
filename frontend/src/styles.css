@@ -1,16 +1,366 @@
-/* Le strict minimum en attendant le design (itération 3). */
-:root {
-  color-scheme: dark;
-  background: #141312;
-  color: #f2ede3;
-  font-family: system-ui, sans-serif;
-  line-height: 1.5;
+/* Le style de la maquette validée dans #20 : une seule police, fond sombre, aucune couleur d'accent. */
+@font-face {
+  font-family: News;
+  src: url('./assets/Newsreader.woff2') format('woff2');
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
 }
 
-body {
+@font-face {
+  font-family: News;
+  src: url('./assets/Newsreader-italique.woff2') format('woff2');
+  font-weight: 200 800;
+  font-style: italic;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  --nuit: #0d0a08;
+  --panneau: #16110e;
+  --lin: #ece3d3;
+  --cendre: #a39584;
+  --filet: #ece3d321;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
   margin: 0;
 }
 
-main {
-  padding: 2rem 1.25rem;
+body {
+  background: var(--nuit);
+  color: var(--lin);
+  font: 400 16px/1.5 News, Georgia, serif;
+  font-feature-settings: 'onum', 'kern';
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+::selection {
+  background: #ece3d340;
+}
+
+/* Sur un ordinateur, la photo remplit le cadre : le titre en bas à gauche, la vente à droite. */
+.cadre {
+  position: fixed;
+  inset: 14px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #15100d;
+}
+
+.photo {
+  position: absolute;
+  inset: 0;
+  background: url('./assets/marmite.webp') 58% 50% / cover;
+}
+
+.cadre::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, #0b0806e6 0%, #0b080699 30%, #0b080600 58%),
+    linear-gradient(0deg, #0b0806b3 0%, #0b080600 40%);
+  pointer-events: none;
+}
+
+.haut {
+  position: absolute;
+  z-index: 3;
+  left: 40px;
+  right: 40px;
+  top: 30px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.logo {
+  width: 88px;
+  aspect-ratio: 1500 / 716;
+  background: var(--lin);
+  -webkit-mask: url('./assets/logo.webp') center / contain no-repeat;
+  mask: url('./assets/logo.webp') center / contain no-repeat;
+}
+
+.lieu {
+  padding-top: 6px;
+  font-size: 15px;
+  font-style: italic;
+  color: var(--cendre);
+}
+
+.vue {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+
+.texte {
+  position: absolute;
+  left: 40px;
+  bottom: 40px;
+  max-width: min(54vw, 860px);
+}
+
+.titre {
+  margin-bottom: 24px;
+  font: 300 clamp(48px, 6.2vw, 112px) / 0.95 News, serif;
+  letter-spacing: -0.028em;
+  text-wrap: balance;
+}
+
+.texte p {
+  max-width: 34ch;
+  font-size: 17px;
+  color: #ece3d3c7;
+  text-wrap: pretty;
+}
+
+.attente {
+  font-style: italic;
+}
+
+.carte {
+  position: absolute;
+  right: 40px;
+  bottom: 40px;
+  width: 360px;
+  max-height: calc(100% - 128px);
+  overflow: auto;
+  padding: 20px;
+  background: var(--panneau);
+  border: 1px solid var(--filet);
+  border-radius: 6px;
+  box-shadow:
+    inset 0 1px 0 #ece3d30f,
+    0 50px 90px -40px #000000d9;
+}
+
+.tete {
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  align-content: start;
+  gap: 2px 16px;
+  margin-bottom: 16px;
+}
+
+.tete img {
+  grid-row: 1 / 4;
+  width: 76px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: 3px;
+}
+
+.tete h2 {
+  font: 300 25px / 1.1 News, serif;
+  letter-spacing: -0.012em;
+}
+
+.petit {
+  font-size: 14.5px;
+  line-height: 1.45;
+  font-style: italic;
+  color: var(--cendre);
+}
+
+.formules {
+  list-style: none;
+  padding: 0;
+}
+
+.formules li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding: 13px 0;
+  border-top: 1px solid var(--filet);
+  font-size: 17px;
+}
+
+.formules li:last-child {
+  border-bottom: 1px solid var(--filet);
+}
+
+.formules li span:last-child {
+  font-style: italic;
+  color: var(--cendre);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.suite {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 54px;
+  margin-top: 16px;
+  padding: 0 18px;
+  border-radius: 3px;
+  background: var(--lin);
+  color: var(--nuit);
+  font-size: 18px;
+  transition: background 0.25s;
+}
+
+.suite:hover {
+  background: #fbf3e6;
+}
+
+.bouton {
+  margin-top: 20px;
+  padding: 12px 18px;
+  border: 1px solid #ece3d366;
+  border-radius: 3px;
+  transition: border-color 0.25s;
+}
+
+.bouton:hover {
+  border-color: var(--lin);
+}
+
+.note {
+  margin-top: 12px;
+}
+
+.fermee {
+  margin-top: 16px;
+  font: 300 22px / 1.2 News, serif;
+}
+
+/* Sur un téléphone, debout ou couché : la photo en haut, puis la vente, et la page défile. */
+@media (max-width: 760px), (max-aspect-ratio: 4/5), (max-height: 520px) {
+  .cadre {
+    position: relative;
+    inset: auto;
+    min-height: calc(100svh - 16px);
+    margin: 8px;
+    padding: calc(48svh - 70px) 12px 12px;
+    overflow: visible;
+    background: var(--nuit);
+  }
+
+  .photo {
+    bottom: auto;
+    height: 62svh;
+    border-radius: 10px 10px 0 0;
+    background-position: 62% 30%;
+  }
+
+  .cadre::after {
+    border-radius: 10px;
+    background: linear-gradient(
+      0deg,
+      var(--nuit) calc(100% - 62svh + 2px),
+      #0d0a08cc calc(100% - 50svh),
+      #0d0a0800 calc(100% - 34svh)
+    );
+  }
+
+  .haut {
+    left: 20px;
+    right: 20px;
+    top: 18px;
+  }
+
+  .logo {
+    width: 78px;
+  }
+
+  .vue {
+    position: relative;
+    inset: auto;
+  }
+
+  .texte {
+    position: relative;
+    left: auto;
+    bottom: auto;
+    max-width: none;
+    padding: 0 8px 20px;
+  }
+
+  .titre {
+    margin-bottom: 12px;
+    font-size: clamp(36px, 10.4vw, 58px);
+  }
+
+  .carte {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    width: auto;
+    max-height: none;
+    overflow: visible;
+    padding: 0 8px;
+    background: none;
+    border: 0;
+    box-shadow: none;
+  }
+
+  /* Le bouton reste sous le pouce quand la page défile. */
+  .suite {
+    position: sticky;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    z-index: 2;
+    box-shadow: 0 0 0 10px var(--nuit);
+  }
+}
+
+@media (max-width: 440px) {
+  .lieu {
+    display: none;
+  }
+}
+
+/* Téléphone couché : une colonne centrée, pour que les lignes restent courtes. */
+@media (max-height: 520px) and (min-width: 761px) {
+  .vue {
+    max-width: 600px;
+    margin-inline: auto;
+  }
+
+  .cadre {
+    padding-top: calc(56svh - 40px);
+  }
+}
+
+/* Une seule entrée en scène, au chargement, sauf si le téléphone demande moins d'animations. */
+@media (prefers-reduced-motion: no-preference) {
+  .titre,
+  .carte {
+    animation: monte 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .carte {
+    animation-delay: 0.12s;
+  }
+
+  @keyframes monte {
+    from {
+      opacity: 0;
+      translate: 0 12px;
+    }
+  }
 }
