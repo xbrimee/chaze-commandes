@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { lireVente, type Lecture } from './api.ts'
+import sauce from './assets/sauce.webp'
 import { jourDeVente, limite, livraison, partsRestantes, prix } from './format.ts'
 import type { Vente } from './vente.ts'
 
@@ -28,66 +29,101 @@ export function PageVente() {
 
   if (!lecture) {
     return (
-      <main aria-busy="true">
-        <p role="status">Chargement de la vente…</p>
-      </main>
+      <Cadre occupe>
+        <div className="texte">
+          <p role="status" className="attente">
+            Chargement de la vente…
+          </p>
+        </div>
+      </Cadre>
     )
   }
   if (lecture.etat === 'aucune') {
     return (
-      <main>
-        <h1>Aucune vente en ce moment</h1>
-        <p>La prochaine vente sera annoncée ici.</p>
-      </main>
+      <Cadre>
+        <div className="texte">
+          <h1 className="titre">Aucune vente en ce moment</h1>
+          <p>La prochaine vente sera annoncée ici.</p>
+        </div>
+      </Cadre>
     )
   }
   if (lecture.etat === 'erreur') {
     return (
-      <main>
-        <h1>La vente n’a pas pu être chargée</h1>
-        <p>Vérifiez votre connexion, puis réessayez.</p>
-        <button type="button" onClick={reessayer}>
-          Réessayer
-        </button>
-      </main>
+      <Cadre>
+        <div className="texte">
+          <h1 className="titre">La vente n’a pas pu être chargée</h1>
+          <p>Vérifiez votre connexion, puis réessayez.</p>
+          <button type="button" className="bouton" onClick={reessayer}>
+            Réessayer
+          </button>
+        </div>
+      </Cadre>
     )
   }
   return <FicheVente vente={lecture.vente} />
+}
+
+/** La photo du plat en fond, le logo en haut, et le contenu de la page. */
+function Cadre({ children, occupe = false }: { children: ReactNode; occupe?: boolean }) {
+  return (
+    <div className="cadre">
+      <div className="photo" aria-hidden="true" />
+      <header className="haut">
+        <span className="logo" role="img" aria-label="Chaze" />
+        <span className="lieu">Maroe, Huahine</span>
+      </header>
+      <main className="vue" aria-busy={occupe || undefined}>
+        {children}
+      </main>
+    </div>
+  )
 }
 
 function FicheVente({ vente }: { vente: Vente }) {
   const fin = limite(vente.dateLimite)
 
   return (
-    <main>
-      <p>Chaze</p>
-      <h1>{vente.plat}</h1>
-      <p>{majuscule(jourDeVente(vente.dateVente))}</p>
-      <p>À emporter uniquement. Retrait gratuit à Maroe.</p>
-      <p>{livraison(vente.livraison)}</p>
+    <Cadre>
+      <div className="texte">
+        <h1 className="titre">{vente.plat}</h1>
+      </div>
 
-      <ul>
-        {vente.formules.map((formule) => (
-          <li key={formule.id}>
-            <span>{majuscule(formule.nom)}</span> <span>{prix(formule.prixXpf)}</span>
-          </li>
-        ))}
-      </ul>
+      <section className="carte" aria-labelledby="jour">
+        <div className="tete">
+          <img src={sauce} alt="" width={76} height={96} />
+          <h2 id="jour">{majuscule(jourDeVente(vente.dateVente))}</h2>
+          <p className="petit">À emporter uniquement. Retrait gratuit à Maroe.</p>
+          <p className="petit">{livraison(vente.livraison)}</p>
+        </div>
 
-      {vente.commandesOuvertes ? (
-        <>
-          <p>{partsRestantes(vente.partsRestantes)}</p>
-          {/* Le formulaire de commande arrive avec la tâche suivante. */}
-          <button type="button">Commander</button>
-          <p>Commandes jusqu’au {fin}.</p>
-        </>
-      ) : (
-        <p role="status">
-          {vente.partsRestantes === 0
-            ? 'Toutes les parts sont prises.'
-            : `Les commandes sont fermées depuis le ${fin}.`}
-        </p>
-      )}
-    </main>
+        <ul className="formules">
+          {vente.formules.map((formule) => (
+            <li key={formule.id}>
+              <span>{majuscule(formule.nom)}</span> <span>{prix(formule.prixXpf)}</span>
+            </li>
+          ))}
+        </ul>
+
+        {vente.commandesOuvertes ? (
+          <>
+            {/* Le formulaire de commande arrive avec la tâche suivante. */}
+            <button type="button" className="suite">
+              Commander
+            </button>
+            <p className="petit note">
+              <span>{partsRestantes(vente.partsRestantes)}</span>.{' '}
+              <span>Commandes jusqu’au {fin}.</span>
+            </p>
+          </>
+        ) : (
+          <p role="status" className="fermee">
+            {vente.partsRestantes === 0
+              ? 'Toutes les parts sont prises.'
+              : `Les commandes sont fermées depuis le ${fin}.`}
+          </p>
+        )}
+      </section>
+    </Cadre>
   )
 }
