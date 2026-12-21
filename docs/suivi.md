@@ -12,17 +12,17 @@ Ce tableau relie chaque règle à la tâche qui la réalise et au test qui la v�
 | R06 | au moins une part | haute | #8 | `commande.test.ts` |
 | R07 | refus en entier | haute | #9 | `enregistrement.test.ts` |
 | R08 | jamais sous zéro | haute | #6, #10 | `base.test.ts`, `simultane.test.ts` |
-| R09 | total calculé par le serveur | haute | #8, #9 | `commande.test.ts`, `route-commandes.test.ts` |
-| R10 | montants entiers en XPF | haute | #6, #8 | `base.test.ts`, `commande.test.ts` |
-| R11 | retrait ou livraison | haute | #9 | `enregistrement.test.ts`, `route-commandes.test.ts` |
+| R09 | total calculé par le serveur | haute | #8, #9, #21 | `commande.test.ts`, `route-commandes.test.ts` |
+| R10 | montants entiers en XPF | haute | #6, #8, #21 | `base.test.ts`, `commande.test.ts` |
+| R11 | retrait ou livraison, et ses frais | haute | #9, #21 | `base.test.ts`, `commande.test.ts`, `enregistrement.test.ts`, `route-commandes.test.ts` |
 | R12 | annulation et parts rendues | moyenne | | |
 | R13 | données demandées | haute | #9 | `route-commandes.test.ts` |
 | R14 | données réservées à la gestion | haute | #9 pour le journal du serveur, reste la connexion | `route-commandes.test.ts` |
 | R15 | effacement après la vente | haute | | |
 | R16 | aucune donnée réelle dans le dépôt | haute | | |
 | R17 | envoi reçu deux fois | haute | #11 | `enregistrement.test.ts`, `route-commandes.test.ts`, `simultane.test.ts` |
-| R18 | prix gardé | moyenne | #9 | `enregistrement.test.ts` |
-| R19 | annulation par le client jusqu'à la veille | moyenne | | |
+| R18 | prix et frais gardés | moyenne | #9, #21 | `enregistrement.test.ts` |
+| R19 | annulation par le client jusqu'à la date limite | moyenne | | |
 
 ## Recette
 
@@ -30,10 +30,11 @@ Ces scénarios sont joués en entier avant chaque vente.
 
 | Scénario | Départ | Action | Résultat attendu |
 |---|---|---|---|
-| S1 | 3 parts restantes | commander 2 parts avec riz | commande enregistrée à 2 000 F, 1 part restante |
+| S1 | 3 parts restantes | commander 2 parts avec riz, retirées à Maroe | commande enregistrée à 2 000 F, 1 part restante |
 | S2 | 1 part restante | commander 2 parts | refus expliqué, toujours 1 part restante |
 | S3 | 1 part restante | deux téléphones commandent en même temps | une commande enregistrée, une refusée, 0 part |
 | S4 | commande de 2 parts | l'annuler depuis la gestion | 2 parts rendues |
 | S5 | date limite passée | ouvrir la page de commande | commandes fermées, aucun formulaire |
-| S6 | commande de 1 part, veille de la vente | le client l'annule depuis son lien | 1 part rendue |
-| S7 | commande de 1 part, jour de la vente | le client essaie de l'annuler | refus expliqué, commande gardée |
+| S6 | commande de 1 part, avant la date limite | le client l'annule depuis son lien | 1 part rendue |
+| S7 | commande de 1 part, date limite passée | le client essaie de l'annuler | refus expliqué, commande gardée |
+| S8 | livraison à 100 F, offerte dès 3 parts | commander 2 parts livrées, puis 3 parts livrées | 2 100 F, puis livraison offerte |

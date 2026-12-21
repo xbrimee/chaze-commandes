@@ -20,7 +20,7 @@ async function creerVente(valeurs: { plat?: string | null; date?: string | null;
   const { plat = 'Porc au caramel', date = '2027-01-08', parts = 20 } = valeurs
   const { rows } = await base.query<{ id: number }>(
     `INSERT INTO vente (plat, date_vente, date_limite, parts_total, parts_restantes)
-     VALUES ($1, $2, '2027-01-07 18:00-10', $3, $3) RETURNING id`,
+     VALUES ($1, $2, '2027-01-06 20:00-10', $3, $3) RETURNING id`,
     [plat, date, parts],
   )
   return rows[0]!.id
@@ -109,7 +109,7 @@ describe('La base refuse', () => {
     const vente = await creerVente()
     const autreVente = await creerVente()
     await creerFormule(vente, 1000)
-    await creerFormule(autreVente, 1200)
+    await creerFormule(autreVente, 1300)
     await base.query(
       `INSERT INTO commande (vente_id, cle_envoi, remise, total_xpf, creee_le)
        VALUES ($1, gen_random_uuid(), 'maroe', 1000, '2027-01-06 12:00-10')`,
@@ -155,5 +155,41 @@ describe('La base refuse', () => {
     await expect(creerFormule(id, 0)).rejects.toThrow(/prix_xpf/)
     await expect(creerFormule(id, -1000)).rejects.toThrow(/prix_xpf/)
     await expect(creerFormule(id, 1)).resolves.toBeDefined()
+  })
+
+  it('R10 : des frais de livraison négatifs, mais accepte une livraison gratuite', async () => {
+    const id = await creerVente()
+    const changerFrais = (frais: number) =>
+      base.query('UPDATE vente SET frais_livraison_xpf = $2 WHERE id = $1', [id, frais])
+
+    await expect(changerFrais(-100)).rejects.toThrow(/frais_livraison_xpf/)
+    await expect(changerFrais(0)).resolves.toMatchObject({ affectedRows: 1 })
+  })
+
+  it("R11 : une livraison offerte dès 0 part, mais accepte qu'elle ne soit jamais offerte", async () => {
+    const id = await creerVente()
+    const changerSeuil = (parts: number | null) =>
+      base.query('UPDATE vente SET livraison_offerte_des = $2 WHERE id = $1', [id, parts])
+
+    await expect(changerSeuil(0)).rejects.toThrow(/livraison_offerte_des/)
+    await expect(changerSeuil(1)).resolves.toMatchObject({ affectedRows: 1 })
+    await expect(changerSeuil(null)).resolves.toMatchObject({ affectedRows: 1 })
+  })
+
+  it('R11 : des frais de livraison sur un retrait à Maroe', async () => {
+    const vente = await creerVente()
+    const commander = (remise: string, lieu: string | null, frais: number) =>
+      base.query(
+        `INSERT INTO commande
+           (vente_id, cle_envoi, remise, lieu_depose, frais_livraison_xpf, total_xpf, creee_le)
+         VALUES ($1, gen_random_uuid(), $2, $3, $4, 1100, '2027-01-06 12:00-10')`,
+        [vente, remise, lieu, frais],
+      )
+
+    await expect(commander('maroe', null, 100)).rejects.toThrow(/retrait_gratuit/)
+    await expect(commander('fare', 'Devant le magasin', -100)).rejects.toThrow(/frais_livraison_xpf/)
+    await expect(commander('fare', 'Devant le magasin', 100)).resolves.toMatchObject({
+      affectedRows: 1,
+    })
   })
 })

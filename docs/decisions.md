@@ -57,3 +57,9 @@ Tout ce qui vient du navigateur peut être faux ou incomplet. Zod décrit la for
 Le navigateur crée une clé par commande et la renvoie telle quelle s'il réessaie. La base n'accepte chaque clé qu'une fois. Un envoi déjà reçu obtient donc la confirmation de la première commande, même si la vente est fermée ou épuisée depuis (R17). Un envoi refusé ne laisse aucune trace : le client peut corriger sa commande et la renvoyer avec la même clé.
 
 Écarté : comparer le nom, le téléphone et les parts. Un client peut vouloir passer deux commandes identiques.
+
+## D11 : les frais de livraison sont enregistrés avec la vente
+
+Chaque vente a son prix de livraison, et le nombre de parts à partir duquel elle est offerte. On peut ainsi changer le tarif d'une vente à l'autre sans toucher au code. Les frais comptés sont copiés dans la commande, comme les prix des plats : changer le tarif ne change pas un reçu déjà donné (R18). La base refuse des frais sur un retrait à Maroe.
+
+Écarté : des constantes dans le code, qu'il faudrait modifier et redéployer à chaque changement de tarif. Écarté aussi : recalculer les frais à la lecture d'une commande, qui changerait ses montants si le tarif change.

@@ -24,7 +24,7 @@ function lireVente(heure = '2027-01-06T12:00:00-10:00') {
 }
 
 describe('GET /api/vente', () => {
-  it('renvoie le plat, les dates, les formules et les parts restantes', async () => {
+  it('renvoie le plat, les dates, les formules, la livraison et les parts restantes', async () => {
     await creerVente(base, { plat: 'Poulet citron', etat: 'fermee' })
     await creerVente(base)
 
@@ -34,13 +34,14 @@ describe('GET /api/vente', () => {
     expect(await reponse.json()).toEqual({
       plat: 'Porc au caramel',
       dateVente: '2027-01-08',
-      dateLimite: '2027-01-08T04:00:00.000Z',
+      dateLimite: '2027-01-07T06:00:00.000Z',
       partsRestantes: 12,
       commandesOuvertes: true,
       formules: [
         { id: 3, nom: 'avec riz', prixXpf: 1000 },
-        { id: 4, nom: 'sans riz', prixXpf: 1200 },
+        { id: 4, nom: 'sans riz', prixXpf: 1300 },
       ],
+      livraison: { fraisXpf: 100, offerteDes: 3 },
     })
   })
 
@@ -58,9 +59,9 @@ describe('GET /api/vente', () => {
   })
 
   it.each([
-    ['17 h 59', '2027-01-07T17:59:00-10:00', true],
-    ['18 h 00', '2027-01-07T18:00:00-10:00', false],
-  ])('R04 : limite à 18 h, état des commandes à %s', async (_nom, heure, attendu) => {
+    ['19 h 59', '2027-01-06T19:59:00-10:00', true],
+    ['20 h 00', '2027-01-06T20:00:00-10:00', false],
+  ])('R04 : limite à 20 h, état des commandes à %s', async (_nom, heure, attendu) => {
     await creerVente(base)
 
     const reponse = await lireVente(heure)

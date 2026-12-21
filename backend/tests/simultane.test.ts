@@ -95,6 +95,7 @@ describe.skipIf(!adresse && !process.env.CI)('Des commandes au même instant', (
 
     const confirmation = {
       lignes: [{ formuleId: 1, quantite: 1, prixUnitaireXpf: 1000 }],
+      fraisLivraisonXpf: 0,
       totalXpf: 1000,
     }
     expect(resultats).toEqual(Array(5).fill({ status: 'fulfilled', value: confirmation }))

@@ -7,18 +7,22 @@ export type Commande = {
   telephone: string
   remise: 'maroe' | 'fare' | 'parea'
   lieuDepose: string | null
+  fraisLivraisonXpf: number
   totalXpf: number
   creeeLe: Date
   lignes: { formuleId: number; quantite: number; prixUnitaireXpf: number }[]
 }
 
-/** Les lignes et le total de la commande créée par cet envoi, ou null (R17). */
+/** Les lignes, les frais et le total de la commande créée par cet envoi, ou null (R17). */
 export async function trouverCommande(
   connexion: Connexion,
   cleEnvoi: string,
-): Promise<Pick<Commande, 'lignes' | 'totalXpf'> | null> {
-  const { rows } = await connexion.query<{ id: number; totalXpf: number }>(
-    'SELECT id, total_xpf AS "totalXpf" FROM commande WHERE cle_envoi = $1',
+): Promise<Pick<Commande, 'lignes' | 'fraisLivraisonXpf' | 'totalXpf'> | null> {
+  const { rows } = await connexion.query<
+    Pick<Commande, 'fraisLivraisonXpf' | 'totalXpf'> & { id: number }
+  >(
+    `SELECT id, frais_livraison_xpf AS "fraisLivraisonXpf", total_xpf AS "totalXpf"
+     FROM commande WHERE cle_envoi = $1`,
     [cleEnvoi],
   )
   const commande = rows[0]
@@ -29,7 +33,7 @@ export async function trouverCommande(
      FROM ligne WHERE commande_id = $1 ORDER BY formule_id`,
     [commande.id],
   )
-  return { lignes, totalXpf: commande.totalXpf }
+  return { lignes, fraisLivraisonXpf: commande.fraisLivraisonXpf, totalXpf: commande.totalXpf }
 }
 
 /**
@@ -40,8 +44,9 @@ export async function trouverCommande(
 export async function ajouterCommande(connexion: Connexion, commande: Commande) {
   const { rows } = await connexion.query<{ id: number }>(
     `INSERT INTO commande
-       (vente_id, cle_envoi, nom_client, telephone, remise, lieu_depose, total_xpf, creee_le)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       (vente_id, cle_envoi, nom_client, telephone, remise, lieu_depose,
+        frais_livraison_xpf, total_xpf, creee_le)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
      ON CONFLICT (cle_envoi) DO NOTHING RETURNING id`,
     [
       commande.venteId,
@@ -50,6 +55,7 @@ export async function ajouterCommande(connexion: Connexion, commande: Commande) 
       commande.telephone,
       commande.remise,
       commande.lieuDepose,
+      commande.fraisLivraisonXpf,
       commande.totalXpf,
       commande.creeeLe,
     ],

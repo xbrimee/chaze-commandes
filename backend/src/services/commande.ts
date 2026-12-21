@@ -4,6 +4,7 @@ import {
   reserverParts,
   trouverVenteOuverte,
   type Formule,
+  type Livraison,
   type VenteOuverte,
 } from '../depots/vente.ts'
 
@@ -23,10 +24,15 @@ export class CommandeRefusee extends Error {
 }
 
 /**
- * Calcule le total avec les prix enregistrés (R09). `formules` contient
- * seulement celles de la vente : une formule d'une autre vente est inconnue.
+ * Calcule le total avec les prix et les frais enregistrés (R09). `formules`
+ * contient seulement celles de la vente : une formule d'une autre vente est
+ * inconnue. `livraison` est celle de la vente, ou null pour un retrait.
  */
-export function calculerCommande(demande: LigneDemandee[], formules: Formule[]) {
+export function calculerCommande(
+  demande: LigneDemandee[],
+  formules: Formule[],
+  livraison: Livraison | null,
+) {
   if (demande.length === 0) {
     throw new CommandeRefusee('COMMANDE_VIDE', 'Choisissez au moins une part.')
   }
@@ -51,11 +57,20 @@ export function calculerCommande(demande: LigneDemandee[], formules: Formule[]) 
     return { formuleId, quantite, prixUnitaireXpf: formule.prixXpf }
   })
 
+  const parts = lignes.reduce((total, { quantite }) => total + quantite, 0)
+  const fraisLivraisonXpf = calculerFrais(parts, livraison)
   const totalXpf = lignes.reduce(
     (total, ligne) => total + ligne.quantite * ligne.prixUnitaireXpf,
-    0,
+    fraisLivraisonXpf,
   )
-  return { lignes, totalXpf }
+  return { lignes, fraisLivraisonXpf, totalXpf }
+}
+
+/** R11 : un retrait est gratuit, une livraison est offerte à partir du nombre de parts prévu. */
+function calculerFrais(parts: number, livraison: Livraison | null) {
+  if (!livraison) return 0
+  const offerte = livraison.offerteDes !== null && parts >= livraison.offerteDes
+  return offerte ? 0 : livraison.fraisXpf
 }
 
 export type DemandeCommande = Pick<
@@ -79,7 +94,8 @@ export async function enregistrerCommande(base: Base, demande: DemandeCommande, 
     const vente = await trouverVenteOuverte(connexion)
     if (!vente) throw expliquerRefus(null, maintenant)
 
-    const commande = calculerCommande(demande.lignes, vente.formules)
+    const livraison = demande.remise === 'maroe' ? null : vente.livraison
+    const commande = calculerCommande(demande.lignes, vente.formules, livraison)
     const parts = commande.lignes.reduce((total, { quantite }) => total + quantite, 0)
 
     // Avant de réserver : un envoi en double ne doit retirer aucune part.
