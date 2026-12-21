@@ -49,8 +49,9 @@ button {
   touch-action: manipulation;
 }
 
+/* Toujours en lin, y compris autour du bouton clair, pour rester visible sur le fond sombre. */
 :focus-visible {
-  outline: 1px solid currentColor;
+  outline: 1px solid var(--lin);
   outline-offset: 3px;
   border-radius: 2px;
 }
@@ -128,6 +129,11 @@ button {
   font: 300 clamp(48px, 6.2vw, 112px) / 0.95 News, serif;
   letter-spacing: -0.028em;
   text-wrap: balance;
+}
+
+/* À côté du panneau, le titre s'arrête avant lui : 40 px de marge, 360 px de panneau, 40 px d'écart. */
+.avec-panneau {
+  max-width: min(54vw, 860px, calc(100% - 480px));
 }
 
 .texte p {

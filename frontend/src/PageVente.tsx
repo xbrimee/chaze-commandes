@@ -85,7 +85,7 @@ function FicheVente({ vente }: { vente: Vente }) {
 
   return (
     <Cadre>
-      <div className="texte">
+      <div className="texte avec-panneau">
         <h1 className="titre">{vente.plat}</h1>
       </div>
 
