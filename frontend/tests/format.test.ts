@@ -47,6 +47,12 @@ describe('La livraison', () => {
     )
   })
 
+  it('R11 : accorde « part » quand elle est offerte dès 1 part', () => {
+    expect(livraison({ fraisXpf: 100, offerteDes: 1 })).toBe(
+      `Livraison vers Fare et Parea : 100${_}F, offerte dès 1${_}part.`,
+    )
+  })
+
   it("R11 : sans nombre de parts, elle n'est jamais offerte", () => {
     expect(livraison({ fraisXpf: 100, offerteDes: null })).toBe(
       `Livraison vers Fare et Parea : 100${_}F.`,
