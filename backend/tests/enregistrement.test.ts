@@ -57,10 +57,11 @@ describe('Enregistrer une commande', () => {
       ],
     })
 
-    expect(commande.totalXpf).toBe(3300)
+    expect(commande).toMatchObject({ fraisLivraisonXpf: 0, totalXpf: 3300 })
     expect(await lireEtat()).toEqual({ restantes: 9, commandes: 1 })
     const { rows: commandes } = await base.query(
-      'SELECT nom_client, telephone, remise, lieu_depose, etat, total_xpf, creee_le FROM commande',
+`SELECT nom_client, telephone, remise, lieu_depose, etat, frais_livraison_xpf, total_xpf, creee_le
+       FROM commande`,
     )
     expect(commandes).toEqual([
       {
@@ -69,6 +70,7 @@ describe('Enregistrer une commande', () => {
         remise: 'parea',
         lieu_depose: 'Devant le magasin',
         etat: 'enregistree',
+        frais_livraison_xpf: 0,
         total_xpf: 3300,
         creee_le: new Date('2027-01-06T12:00:00-10:00'),
       },
@@ -112,6 +114,20 @@ describe('Enregistrer une commande', () => {
     await expect(commander({ lieuDepose: 'Fitii' })).rejects.toThrow(/lieu_depose/)
 
     expect(await lireEtat()).toEqual({ restantes: 12, commandes: 0 })
+  })
+
+  it('R11 : compte et garde les frais de 2 parts livrées', async () => {
+    await creerVente(base)
+
+    const commande = await commander({
+      remise: 'fare',
+      lieuDepose: 'Devant le magasin',
+      lignes: [{ formuleId: AVEC_RIZ, quantite: 2 }],
+    })
+
+    expect(commande).toMatchObject({ fraisLivraisonXpf: 100, totalXpf: 2100 })
+    const { rows } = await base.query('SELECT frais_livraison_xpf, total_xpf FROM commande')
+    expect(rows).toEqual([{ frais_livraison_xpf: 100, total_xpf: 2100 }])
   })
 
   it.each([null, '', '   '])('R11 : refuse une livraison déposée à « %s »', async (lieuDepose) => {
@@ -216,5 +232,15 @@ describe('Enregistrer une commande', () => {
       'SELECT total_xpf, prix_unitaire_xpf FROM commande JOIN ligne ON commande_id = commande.id',
     )
     expect(rows).toEqual([{ total_xpf: 1000, prix_unitaire_xpf: 1000 }])
+  })
+
+  it('R18 : changer les frais de la vente ne change pas une commande déjà passée', async () => {
+    await creerVente(base)
+    await commander({ remise: 'parea', lieuDepose: 'Devant le magasin' })
+
+    await base.query('UPDATE vente SET frais_livraison_xpf = 300, livraison_offerte_des = NULL')
+
+    const { rows } = await base.query('SELECT frais_livraison_xpf, total_xpf FROM commande')
+    expect(rows).toEqual([{ frais_livraison_xpf: 100, total_xpf: 1100 }])
   })
 })

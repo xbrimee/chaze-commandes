@@ -24,7 +24,7 @@ function lireVente(heure = '2027-01-06T12:00:00-10:00') {
 }
 
 describe('GET /api/vente', () => {
-  it('renvoie le plat, les dates, les formules et les parts restantes', async () => {
+  it('renvoie le plat, les dates, les formules, la livraison et les parts restantes', async () => {
     await creerVente(base, { plat: 'Poulet citron', etat: 'fermee' })
     await creerVente(base)
 
@@ -41,6 +41,7 @@ describe('GET /api/vente', () => {
         { id: 3, nom: 'avec riz', prixXpf: 1000 },
         { id: 4, nom: 'sans riz', prixXpf: 1300 },
       ],
+      livraison: { fraisXpf: 100, offerteDes: 3 },
     })
   })
 

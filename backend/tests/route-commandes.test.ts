@@ -53,7 +53,7 @@ async function lireCommandes() {
 }
 
 describe('POST /api/commandes', () => {
-  it('R09 : enregistre la commande et ignore le prix du navigateur', async () => {
+  it('R09 : enregistre la commande et ignore les prix et les frais du navigateur', async () => {
     await creerVente(base)
 
     const reponse = await envoyer({
@@ -61,13 +61,15 @@ describe('POST /api/commandes', () => {
       remise: 'fare',
       lieuDepose: ' Devant le magasin ',
       lignes: [{ formuleId: 1, quantite: 2, prixUnitaireXpf: 1 }],
+      fraisLivraisonXpf: 0,
       totalXpf: 1,
     })
 
     expect(reponse.status).toBe(201)
     expect(await reponse.json()).toEqual({
       lignes: [{ formuleId: 1, quantite: 2, prixUnitaireXpf: 1000 }],
-      totalXpf: 2000,
+      fraisLivraisonXpf: 100,
+      totalXpf: 2100,
     })
     expect(await lireCommandes()).toEqual([
       {
@@ -75,7 +77,7 @@ describe('POST /api/commandes', () => {
         telephone: '87000000',
         remise: 'fare',
         lieu_depose: 'Devant le magasin',
-        total_xpf: 2000,
+        total_xpf: 2100,
       },
     ])
   })
