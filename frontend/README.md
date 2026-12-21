@@ -16,5 +16,8 @@ En développement, Vite renvoie les appels à `/api` vers l'API, sur le port 300
 |---|---|
 | `index.html` | la page qui charge le site |
 | `src/main.tsx` | démarre React |
-| `src/Accueil.tsx` | la page d'accueil |
+| `src/PageVente.tsx` | la page de la vente et ses états : chargement, vente, aucune vente, erreur |
+| `src/api.ts` | les appels à l'API |
+| `src/format.ts` | les prix, les dates en heure de Tahiti, les parts et la livraison, en toutes lettres |
+| `src/vente.ts` | la forme de la vente renvoyée par l'API |
 | `tests/` | les tests, avec Vitest et Testing Library |
