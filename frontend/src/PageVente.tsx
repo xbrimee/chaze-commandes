@@ -2,7 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { lireVente, type Lecture } from './api.ts'
 import sauce from './assets/sauce.webp'
 import { jourDeVente, limite, livraison, partsRestantes, prix } from './format.ts'
-import type { Vente } from './vente.ts'
+import { changer, nombreDeParts, total, type Choix } from './panier.ts'
+import type { Formule, Vente } from './vente.ts'
 
 const majuscule = (texte: string) => texte.charAt(0).toUpperCase() + texte.slice(1)
 
@@ -82,6 +83,22 @@ function Cadre({ children, occupe = false }: { children: ReactNode; occupe?: boo
 
 function FicheVente({ vente }: { vente: Vente }) {
   const fin = limite(vente.dateLimite)
+  const [choix, setChoix] = useState<Choix>({})
+  const [sansPart, setSansPart] = useState(false)
+  const parts = nombreDeParts(choix)
+
+  function modifier(formuleId: number, ecart: 1 | -1) {
+    setChoix((avant) => changer(avant, formuleId, ecart, vente.partsRestantes))
+    setSansPart(false)
+  }
+
+  function commander() {
+    if (parts === 0) {
+      setSansPart(true)
+      return
+    }
+    // Le choix du retrait ou de la livraison arrive avec la PR suivante (#28).
+  }
 
   return (
     <Cadre>
@@ -100,17 +117,35 @@ function FicheVente({ vente }: { vente: Vente }) {
         <ul className="formules">
           {vente.formules.map((formule) => (
             <li key={formule.id}>
-              <span>{majuscule(formule.nom)}</span> <span>{prix(formule.prixXpf)}</span>
+              <p>
+                <span>{majuscule(formule.nom)}</span>
+                <span className="petit">{prix(formule.prixXpf)}</span>
+              </p>
+              {vente.commandesOuvertes && (
+                <Compteur
+                  formule={formule}
+                  parts={choix[formule.id] ?? 0}
+                  complet={parts >= vente.partsRestantes}
+                  modifier={(ecart) => modifier(formule.id, ecart)}
+                />
+              )}
             </li>
           ))}
         </ul>
 
         {vente.commandesOuvertes ? (
           <>
-            {/* Le formulaire de commande arrive avec la tâche suivante. */}
-            <button type="button" className="suite">
-              Commander
+            <button type="button" className="suite" onClick={commander}>
+              <span>Commander</span>
+              {parts > 0 && (
+                <span>{prix(total(choix, vente.formules, 'maroe', vente.livraison))}</span>
+              )}
             </button>
+            {sansPart && (
+              <p role="alert" className="alerte">
+                Choisissez au moins une part.
+              </p>
+            )}
             <p className="petit note">
               <span>{partsRestantes(vente.partsRestantes)}</span>.{' '}
               <span>Commandes jusqu’au {fin}.</span>
@@ -125,5 +160,43 @@ function FicheVente({ vente }: { vente: Vente }) {
         )}
       </section>
     </Cadre>
+  )
+}
+
+type ProprietesCompteur = {
+  formule: Formule
+  parts: number
+  complet: boolean
+  modifier: (ecart: 1 | -1) => void
+}
+
+/** − et + pour une formule. « + » est bloqué quand toutes les parts restantes sont choisies (R07). */
+function Compteur({ formule, parts, complet, modifier }: ProprietesCompteur) {
+  return (
+    <div className="compte">
+      <button
+        type="button"
+        aria-label={`Retirer une part ${formule.nom}`}
+        disabled={parts === 0}
+        onClick={() => modifier(-1)}
+      >
+        <svg className="trait" viewBox="0 0 13 13" aria-hidden="true">
+          <path d="M1 6.5h11" />
+        </svg>
+      </button>
+      <output aria-label={`Parts ${formule.nom}`} aria-live="polite">
+        {parts}
+      </output>
+      <button
+        type="button"
+        aria-label={`Ajouter une part ${formule.nom}`}
+        disabled={complet}
+        onClick={() => modifier(1)}
+      >
+        <svg className="trait" viewBox="0 0 13 13" aria-hidden="true">
+          <path d="M1 6.5h11M6.5 1v11" />
+        </svg>
+      </button>
+    </div>
   )
 }
