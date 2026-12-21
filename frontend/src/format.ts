@@ -1,0 +1,54 @@
+import type { Livraison } from './vente.ts'
+
+// Une espace insécable garde « 1 000 F » ou « 20 h » sur une seule ligne.
+const _ = '\u00a0'
+
+/** 1300 donne « 1 300 F » (R10). */
+export function prix(xpf: number) {
+  const chiffres = String(xpf).replace(/\B(?=(\d{3})+$)/g, _)
+  return `${chiffres}${_}F`
+}
+
+const jour = (timeZone: string) =>
+  new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone })
+
+/**
+ * « 2027-01-08 » donne « vendredi 8 janvier ». Le jour n'a pas d'heure : il est
+ * lu en heure universelle, pour ne pas glisser à la veille selon le fuseau.
+ */
+export function jourDeVente(date: string) {
+  return jour('UTC').format(new Date(`${date}T00:00:00Z`))
+}
+
+const TAHITI = 'Pacific/Tahiti'
+const heure = new Intl.DateTimeFormat('fr-FR', {
+  hour: 'numeric',
+  minute: '2-digit',
+  hourCycle: 'h23',
+  timeZone: TAHITI,
+})
+
+/** La date limite en heure de Tahiti, quel que soit le fuseau du téléphone (R04). */
+export function limite(iso: string) {
+  const date = new Date(iso)
+  const parts = heure.formatToParts(date)
+  const h = Number(parts.find(({ type }) => type === 'hour')?.value)
+  const min = parts.find(({ type }) => type === 'minute')?.value ?? '00'
+  const horaire = min === '00' ? `${h}${_}h` : `${h}${_}h${_}${min}`
+  return `${jour(TAHITI).format(date)}, ${horaire}`
+}
+
+/** 1 donne « 1 part », 3 donne « 3 parts ». */
+const enParts = (n: number) => `${n}${_}part${n > 1 ? 's' : ''}`
+
+export function partsRestantes(parts: number) {
+  if (parts === 0) return 'Plus de part'
+  return parts === 1 ? `1${_}part restante` : `${parts}${_}parts restantes`
+}
+
+/** R11 : le prix de la livraison, et quand elle est offerte. */
+export function livraison({ fraisXpf, offerteDes }: Livraison) {
+  if (fraisXpf === 0) return 'Livraison offerte vers Fare et Parea.'
+  const offerte = offerteDes === null ? '' : `, offerte dès ${enParts(offerteDes)}`
+  return `Livraison vers Fare et Parea : ${prix(fraisXpf)}${offerte}.`
+}
