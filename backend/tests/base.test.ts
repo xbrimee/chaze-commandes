@@ -20,7 +20,7 @@ async function creerVente(valeurs: { plat?: string | null; date?: string | null;
   const { plat = 'Porc au caramel', date = '2027-01-08', parts = 20 } = valeurs
   const { rows } = await base.query<{ id: number }>(
     `INSERT INTO vente (plat, date_vente, date_limite, parts_total, parts_restantes)
-     VALUES ($1, $2, '2027-01-07 18:00-10', $3, $3) RETURNING id`,
+     VALUES ($1, $2, '2027-01-06 20:00-10', $3, $3) RETURNING id`,
     [plat, date, parts],
   )
   return rows[0]!.id
@@ -109,7 +109,7 @@ describe('La base refuse', () => {
     const vente = await creerVente()
     const autreVente = await creerVente()
     await creerFormule(vente, 1000)
-    await creerFormule(autreVente, 1200)
+    await creerFormule(autreVente, 1300)
     await base.query(
       `INSERT INTO commande (vente_id, cle_envoi, remise, total_xpf, creee_le)
        VALUES ($1, gen_random_uuid(), 'maroe', 1000, '2027-01-06 12:00-10')`,

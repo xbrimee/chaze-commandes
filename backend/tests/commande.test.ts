@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { calculerCommande } from '../src/services/commande.ts'
 
 const AVEC_RIZ = { id: 3, nom: 'avec riz', prixXpf: 1000 }
-const SANS_RIZ = { id: 4, nom: 'sans riz', prixXpf: 1200 }
+const SANS_RIZ = { id: 4, nom: 'sans riz', prixXpf: 1300 }
 const formules = [AVEC_RIZ, SANS_RIZ]
 
 describe("Le total d'une commande", () => {
-  it('R09 : 2 parts à 1 000 F et 1 part à 1 200 F donnent 3 200 F', () => {
+  it('R09 : 2 parts à 1 000 F et 1 part à 1 300 F donnent 3 300 F', () => {
     const commande = calculerCommande(
       [
         { formuleId: AVEC_RIZ.id, quantite: 2 },
@@ -18,9 +18,9 @@ describe("Le total d'une commande", () => {
     expect(commande).toEqual({
       lignes: [
         { formuleId: 3, quantite: 2, prixUnitaireXpf: 1000 },
-        { formuleId: 4, quantite: 1, prixUnitaireXpf: 1200 },
+        { formuleId: 4, quantite: 1, prixUnitaireXpf: 1300 },
       ],
-      totalXpf: 3200,
+      totalXpf: 3300,
     })
   })
 

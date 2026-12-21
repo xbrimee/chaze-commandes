@@ -57,7 +57,7 @@ describe('Enregistrer une commande', () => {
       ],
     })
 
-    expect(commande.totalXpf).toBe(3200)
+    expect(commande.totalXpf).toBe(3300)
     expect(await lireEtat()).toEqual({ restantes: 9, commandes: 1 })
     const { rows: commandes } = await base.query(
       'SELECT nom_client, telephone, remise, lieu_depose, etat, total_xpf, creee_le FROM commande',
@@ -69,7 +69,7 @@ describe('Enregistrer une commande', () => {
         remise: 'parea',
         lieu_depose: 'Devant le magasin',
         etat: 'enregistree',
-        total_xpf: 3200,
+        total_xpf: 3300,
         creee_le: new Date('2027-01-06T12:00:00-10:00'),
       },
     ])
@@ -78,7 +78,7 @@ describe('Enregistrer une commande', () => {
     )
     expect(lignes).toEqual([
       { formule_id: AVEC_RIZ, quantite: 2, prix_unitaire_xpf: 1000 },
-      { formule_id: SANS_RIZ, quantite: 1, prix_unitaire_xpf: 1200 },
+      { formule_id: SANS_RIZ, quantite: 1, prix_unitaire_xpf: 1300 },
     ])
   })
 
@@ -123,11 +123,11 @@ describe('Enregistrer une commande', () => {
     expect(await lireEtat()).toEqual({ restantes: 12, commandes: 0 })
   })
 
-  it('R04 : accepte une commande à 17 h 59, la refuse à 18 h 00', async () => {
+  it('R04 : accepte une commande à 19 h 59, la refuse à 20 h 00', async () => {
     await creerVente(base)
 
-    await commander({}, '2027-01-07T17:59:00-10:00')
-    await expect(commander({}, '2027-01-07T18:00:00-10:00')).rejects.toMatchObject({
+    await commander({}, '2027-01-06T19:59:00-10:00')
+    await expect(commander({}, '2027-01-06T20:00:00-10:00')).rejects.toMatchObject({
       code: 'COMMANDES_FERMEES',
     })
 
@@ -162,7 +162,7 @@ describe('Enregistrer une commande', () => {
     const cleEnvoi = randomUUID()
     const premiere = await commander({ cleEnvoi })
 
-    expect(await commander({ cleEnvoi }, '2027-01-07T18:01:00-10:00')).toEqual(premiere)
+    expect(await commander({ cleEnvoi }, '2027-01-06T20:01:00-10:00')).toEqual(premiere)
     await base.query("UPDATE vente SET etat = 'fermee'")
     expect(await commander({ cleEnvoi })).toEqual(premiere)
 

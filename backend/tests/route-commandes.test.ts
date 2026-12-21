@@ -143,7 +143,7 @@ describe('POST /api/commandes', () => {
     expect((await envoyer()).status).toBe(404)
     await creerVente(base, { restantes: 1 })
 
-    const tropTard = await envoyer({}, '2027-01-07T18:00:00-10:00')
+    const tropTard = await envoyer({}, '2027-01-06T20:00:00-10:00')
     const tropDeParts = await envoyer()
 
     expect(tropTard.status).toBe(409)
