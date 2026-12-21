@@ -20,4 +20,14 @@ En développement, Vite renvoie les appels à `/api` vers l'API, sur le port 300
 | `src/api.ts` | les appels à l'API |
 | `src/format.ts` | les prix, les dates en heure de Tahiti, les parts et la livraison, en toutes lettres |
 | `src/vente.ts` | la forme de la vente renvoyée par l'API |
+| `src/styles.css` | le style de la maquette : une police, fond sombre, téléphone d'abord |
+| `src/assets/` | la police et les photos, servies par le site |
 | `tests/` | les tests, avec Vitest et Testing Library |
+
+## Police et photos
+
+- Police : [Newsreader](https://github.com/productiontype/Newsreader), de Production Type, sous licence SIL Open Font License 1.1 (texte dans `src/assets/OFL-Newsreader.txt`). Elle est servie par le site, sans appel à Google.
+- Marmite qui fume : photo [Unsplash](https://unsplash.com/photos/1601260483544-72824cd8634d), licence Unsplash, assombrie et réchauffée.
+- Sauce versée sur le porc : photo d'Amanda Lim sur [Unsplash](https://unsplash.com/photos/1623130083409-d868ca7fa2f5), licence Unsplash, recadrée.
+
+Ce sont des photos d'illustration : elles seront remplacées par de vraies photos des plats de Chaze.
