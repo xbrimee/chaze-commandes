@@ -1,7 +1,7 @@
 import { migrer } from './migrer.ts'
 import { ouvrirBaseLocale } from './ouvrir-base-locale.ts'
 
-const base = ouvrirBaseLocale()
+const base = await ouvrirBaseLocale()
 
 try {
   const appliquees = await migrer(base)
