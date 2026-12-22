@@ -1,0 +1,83 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { envoyerCommande } from '../src/api.ts'
+import type { Demande } from '../src/commande.ts'
+
+const DEMANDE: Demande = {
+  cleEnvoi: '3f0c2a9e-5b1d-4c7a-9e42-8d6f1b2a7c30',
+  nomClient: 'Client Exemple',
+  telephone: '87000000',
+  remise: 'fare',
+  lieuDepose: 'Devant le magasin',
+  lignes: [{ formuleId: 1, quantite: 2 }],
+}
+
+const ENREGISTREE = {
+  lignes: [{ formuleId: 1, quantite: 2, prixUnitaireXpf: 1000 }],
+  fraisLivraisonXpf: 100,
+  totalXpf: 2100,
+}
+
+const json = (corps: unknown, status: number) =>
+  new Response(JSON.stringify(corps), { status, headers: { 'Content-Type': 'application/json' } })
+
+function repondre(reponse: Response | Error) {
+  const appels = vi.fn<typeof fetch>()
+  if (reponse instanceof Error) appels.mockRejectedValueOnce(reponse)
+  else appels.mockResolvedValueOnce(reponse)
+  vi.stubGlobal('fetch', appels)
+  return appels
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('L’envoi de la commande', () => {
+  it('envoie la demande en JSON à POST /api/commandes', async () => {
+    const appels = repondre(json(ENREGISTREE, 201))
+
+    await envoyerCommande(DEMANDE)
+
+    const [adresse, options] = appels.mock.calls[0]!
+    expect(adresse).toBe('/api/commandes')
+    expect(options?.method).toBe('POST')
+    expect(new Headers(options?.headers).get('Content-Type')).toBe('application/json')
+    expect(JSON.parse(options?.body as string)).toEqual(DEMANDE)
+  })
+
+  it('R09 : renvoie la commande telle que le serveur l’a calculée', async () => {
+    repondre(json(ENREGISTREE, 201))
+
+    expect(await envoyerCommande(DEMANDE)).toEqual({ etat: 'enregistree', commande: ENREGISTREE })
+  })
+
+  it('R07 : transmet le message d’un refus, à montrer au client', async () => {
+    repondre(json({ code: 'PARTS_INSUFFISANTES', message: 'Il ne reste que 2 parts.' }, 409))
+
+    expect(await envoyerCommande(DEMANDE)).toEqual({
+      etat: 'refusee',
+      code: 'PARTS_INSUFFISANTES',
+      message: 'Il ne reste que 2 parts.',
+    })
+  })
+
+  it('R17 : sans réseau, signale une erreur pour que le client réessaie', async () => {
+    repondre(new TypeError('Failed to fetch'))
+
+    expect(await envoyerCommande(DEMANDE)).toEqual({ etat: 'erreur' })
+  })
+
+  it('traite une panne du serveur comme une erreur, pas comme un refus', async () => {
+    repondre(json({ code: 'ERREUR_INTERNE', message: 'Un problème est survenu.' }, 500))
+
+    expect(await envoyerCommande(DEMANDE)).toEqual({ etat: 'erreur' })
+  })
+
+  it('traite une réponse illisible comme une erreur', async () => {
+    repondre(new Response('<html>passerelle</html>', { status: 502 }))
+    expect(await envoyerCommande(DEMANDE)).toEqual({ etat: 'erreur' })
+
+    repondre(json({ totalXpf: 'beaucoup' }, 201))
+    expect(await envoyerCommande(DEMANDE)).toEqual({ etat: 'erreur' })
+  })
+})
