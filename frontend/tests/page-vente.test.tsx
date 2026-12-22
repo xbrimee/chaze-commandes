@@ -416,6 +416,9 @@ describe('Vos coordonnées', () => {
 
     expect((await screen.findByRole('alert')).textContent).toBe('Il ne reste qu’une part.')
     expect(champ('Nom').value).toBe('Client Exemple')
+    // Rien n'a été enregistré : la commande reste modifiable.
+    expect(champ('Nom').readOnly).toBe(false)
+    expect(bouton(/^Modifier le retrait/).hasAttribute('disabled')).toBe(false)
   })
 
   it('R17 : sans réseau, propose de renvoyer la même commande avec la même clé', async () => {
@@ -424,10 +427,36 @@ describe('Vos coordonnées', () => {
 
     fireEvent.click(bouton(/^Commander/))
     expect((await screen.findByRole('alert')).textContent).toMatch(/pas partie/)
-    fireEvent.click(bouton(/^Commander/))
+    fireEvent.click(bouton(/^Renvoyer la commande/))
 
     await screen.findByText('Votre commande est enregistrée.')
     expect(corps(appels, 2).cleEnvoi).toBe(corps(appels, 1).cleEnvoi)
+  })
+
+  it('R17 : après un envoi incertain, fige la commande jusqu’à ce qu’elle soit renvoyée', async () => {
+    // Si elle a été enregistrée, une commande modifiée aurait une nouvelle clé : un doublon.
+    await jusquAuxCoordonnees(new TypeError('Failed to fetch'))
+    remplir()
+
+    fireEvent.click(bouton(/^Commander/))
+    await screen.findByRole('alert')
+
+    expect(champ('Nom').readOnly).toBe(true)
+    expect(champ('Téléphone').readOnly).toBe(true)
+    expect(bouton(/^Modifier le retrait/).hasAttribute('disabled')).toBe(true)
+    expect(bouton(/^Renvoyer la commande/)).toBeTruthy()
+  })
+
+  it('fige les coordonnées pendant l’envoi', async () => {
+    const appels = await jusquAuxCoordonnees()
+    appels.mockReturnValueOnce(new Promise(() => {}))
+    remplir()
+
+    fireEvent.click(bouton(/^Commander/))
+
+    expect(champ('Nom').readOnly).toBe(true)
+    expect(champ('Téléphone').readOnly).toBe(true)
+    expect(bouton(/^Modifier le retrait/).hasAttribute('disabled')).toBe(true)
   })
 
   it('R17 : un double appui pendant l’envoi n’envoie la commande qu’une fois', async () => {
