@@ -1,6 +1,15 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { lireVente, type Lecture } from './api.ts'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
+import { envoyerCommande, lireVente, type CommandeEnregistree, type Lecture } from './api.ts'
 import sauce from './assets/sauce.webp'
+import {
+  cleEnvoi,
+  NOM_MAX,
+  preparerDemande,
+  verifierCoordonnees,
+  type Cle,
+  type Coordonnees,
+  type ErreursCoordonnees,
+} from './commande.ts'
 import { jourDeVente, limite, livraison, partsRestantes, prix } from './format.ts'
 import {
   changer,
@@ -89,7 +98,7 @@ function Cadre({ children, occupe = false }: { children: ReactNode; occupe?: boo
   )
 }
 
-type Etape = 'plat' | 'ou'
+type Etape = 'plat' | 'ou' | 'qui' | 'merci'
 
 function FicheVente({ vente }: { vente: Vente }) {
   const fin = limite(vente.dateLimite)
@@ -98,6 +107,10 @@ function FicheVente({ vente }: { vente: Vente }) {
   const [sansPart, setSansPart] = useState(false)
   const [remise, setRemise] = useState<Remise>('maroe')
   const [lieu, setLieu] = useState('')
+  const [coordonnees, setCoordonnees] = useState<Coordonnees>({ nom: '', telephone: '' })
+  // Gardée d'un écran à l'autre : la même commande renvoyée garde sa clé (R17).
+  const cle = useRef<Cle | null>(null)
+  const [commande, setCommande] = useState<CommandeEnregistree | null>(null)
   const parts = nombreDeParts(choix)
   const titre = useRef<HTMLHeadingElement>(null)
   const aAnnoncer = useRef(false)
@@ -128,6 +141,59 @@ function FicheVente({ vente }: { vente: Vente }) {
     aller('ou')
   }
 
+  if (etape === 'merci' && commande) {
+    const servies = Object.fromEntries(commande.lignes.map(({ formuleId, quantite }) => [formuleId, quantite]))
+    const prenom = coordonnees.nom.trim().split(/\s+/)[0]
+    return (
+      <Cadre>
+        <div className="texte avec-panneau">
+          <h1 key="merci" ref={titre} tabIndex={-1} className="titre">
+            Merci, {prenom}.
+          </h1>
+          <p>Votre commande est enregistrée.</p>
+        </div>
+        <section className="carte" aria-labelledby="recu">
+          <h2 id="recu">{majuscule(jourDeVente(vente.dateVente))}</h2>
+          <ul className="recu">
+            <li>{resume(servies, vente.formules)}</li>
+            <li>{remise === 'maroe' ? NOMS_REMISE.maroe : `${NOMS_REMISE[remise]} : ${lieu.trim()}`}</li>
+          </ul>
+          <p className="total">
+            <span>Total</span>
+            <span>{prix(commande.totalXpf)}</span>
+          </p>
+        </section>
+      </Cadre>
+    )
+  }
+
+  if (etape === 'qui') {
+    return (
+      <Cadre>
+        <div className="texte avec-panneau">
+          <h1 key="qui" ref={titre} tabIndex={-1} className="titre">
+            Vos coordonnées
+          </h1>
+          <p>Pour vous joindre au sujet de votre commande.</p>
+        </div>
+        <PanneauCoordonnees
+          vente={vente}
+          choix={choix}
+          remise={remise}
+          lieu={lieu}
+          coordonnees={coordonnees}
+          setCoordonnees={setCoordonnees}
+          cle={cle}
+          retour={() => aller('ou')}
+          enregistree={(enregistree) => {
+            setCommande(enregistree)
+            aller('merci')
+          }}
+        />
+      </Cadre>
+    )
+  }
+
   if (etape === 'ou') {
     return (
       <Cadre>
@@ -145,6 +211,7 @@ function FicheVente({ vente }: { vente: Vente }) {
           lieu={lieu}
           setLieu={setLieu}
           retour={() => aller('plat')}
+          suite={() => aller('qui')}
         />
       </Cadre>
     )
@@ -229,10 +296,11 @@ type ProprietesRemise = {
   lieu: string
   setLieu: (lieu: string) => void
   retour: () => void
+  suite: () => void
 }
 
 /** R11 : le retrait à Maroe, ou la livraison et l'endroit où déposer (R13). */
-function PanneauRemise({ vente, choix, remise, setRemise, lieu, setLieu, retour }: ProprietesRemise) {
+function PanneauRemise({ vente, choix, remise, setRemise, lieu, setLieu, retour, suite }: ProprietesRemise) {
   const [sansLieu, setSansLieu] = useState(false)
   const champ = useRef<HTMLInputElement>(null)
   const livree = remise !== 'maroe'
@@ -246,7 +314,7 @@ function PanneauRemise({ vente, choix, remise, setRemise, lieu, setLieu, retour 
       champ.current?.focus()
       return
     }
-    // Les coordonnées et l'envoi arrivent avec la PR suivante (#28).
+    suite()
   }
 
   return (
@@ -315,6 +383,137 @@ function PanneauRemise({ vente, choix, remise, setRemise, lieu, setLieu, retour 
       {livree && (
         <p className="petit note">
           {frais > 0 ? `Dont ${prix(frais)} de livraison.` : 'Livraison offerte.'}
+        </p>
+      )}
+    </form>
+  )
+}
+
+const NOMS_REMISE: Record<Remise, string> = {
+  maroe: 'Retrait à Maroe',
+  fare: 'Livraison vers Fare',
+  parea: 'Livraison vers Parea',
+}
+
+const ENVOI_PERDU =
+  'La commande n’est peut-être pas partie. Vérifiez votre connexion, puis renvoyez-la : elle ne sera pas comptée deux fois.'
+
+type ProprietesCoordonnees = {
+  vente: Vente
+  choix: Choix
+  remise: Remise
+  lieu: string
+  coordonnees: Coordonnees
+  setCoordonnees: (coordonnees: Coordonnees) => void
+  cle: RefObject<Cle | null>
+  retour: () => void
+  enregistree: (commande: CommandeEnregistree) => void
+}
+
+/** R13 : le nom et le téléphone, puis l'envoi de la commande (R17). */
+function PanneauCoordonnees(proprietes: ProprietesCoordonnees) {
+  const { vente, choix, remise, lieu, coordonnees, setCoordonnees, cle, retour, enregistree } = proprietes
+  const [erreurs, setErreurs] = useState<ErreursCoordonnees>({})
+  const [probleme, setProbleme] = useState<string | null>(null)
+  const [envoi, setEnvoi] = useState(false)
+  // La réponse s'est perdue : la commande a peut-être été enregistrée. Modifiée, elle
+  // recevrait une nouvelle clé et pourrait compter deux fois : elle reste figée (R17).
+  const [incertain, setIncertain] = useState(false)
+  const fige = envoi || incertain
+  // Un second appui arrive parfois avant le nouvel affichage : le ref le voit tout de suite.
+  const enCours = useRef(false)
+  const champs = { nom: useRef<HTMLInputElement>(null), telephone: useRef<HTMLInputElement>(null) }
+
+  function changer(champ: keyof Coordonnees, valeur: string) {
+    setCoordonnees({ ...coordonnees, [champ]: valeur })
+    setErreurs((avant) => ({ ...avant, [champ]: undefined }))
+    setProbleme(null)
+  }
+
+  async function commander(evenement: FormEvent) {
+    evenement.preventDefault()
+    if (enCours.current) return
+    const trouvees = verifierCoordonnees(coordonnees)
+    setErreurs(trouvees)
+    setProbleme(null)
+    const aCorriger = trouvees.nom ? 'nom' : trouvees.telephone ? 'telephone' : null
+    if (aCorriger) {
+      champs[aCorriger].current?.focus()
+      return
+    }
+
+    const demande = preparerDemande(choix, remise, lieu, coordonnees)
+    cle.current = cleEnvoi(cle.current, JSON.stringify(demande))
+    enCours.current = true
+    setEnvoi(true)
+    const resultat = await envoyerCommande({ cleEnvoi: cle.current.cle, ...demande })
+    enCours.current = false
+    setEnvoi(false)
+    if (resultat.etat === 'enregistree') {
+      enregistree(resultat.commande)
+      return
+    }
+    // Un refus n'a rien enregistré : la commande redevient modifiable.
+    setIncertain(resultat.etat === 'erreur')
+    setProbleme(resultat.etat === 'refusee' ? resultat.message : ENVOI_PERDU)
+  }
+
+  const champ = (id: keyof Coordonnees, libelle: string, reglages: object) => (
+    <div className="champ">
+      <label htmlFor={id}>{libelle}</label>
+      <input
+        id={id}
+        ref={champs[id]}
+        value={coordonnees[id]}
+        readOnly={fige}
+        aria-invalid={erreurs[id] ? true : undefined}
+        aria-describedby={erreurs[id] ? `erreur-${id}` : undefined}
+        onChange={(evenement) => changer(id, evenement.target.value)}
+        {...reglages}
+      />
+      {erreurs[id] && (
+        <p id={`erreur-${id}`} className="alerte">
+          {erreurs[id]}
+        </p>
+      )}
+    </div>
+  )
+
+  return (
+    <form className="carte" noValidate onSubmit={commander}>
+      <button
+        type="button"
+        className="retour"
+        aria-label={`Modifier le retrait : ${NOMS_REMISE[remise]}`}
+        disabled={fige}
+        onClick={retour}
+      >
+        <svg className="trait" viewBox="0 0 14 14" aria-hidden="true">
+          <path d="M12 7H2M6 3 2 7l4 4" />
+        </svg>
+        <span>{NOMS_REMISE[remise]}</span>
+      </button>
+
+      {champ('nom', 'Nom', {
+        maxLength: NOM_MAX,
+        autoComplete: 'name',
+        autoCapitalize: 'words',
+        enterKeyHint: 'next',
+      })}
+      {champ('telephone', 'Téléphone', {
+        type: 'tel',
+        autoComplete: 'tel-national',
+        enterKeyHint: 'send',
+        placeholder: '87 12 34 56',
+      })}
+
+      <button type="submit" className="suite" aria-disabled={envoi || undefined}>
+        <span>{envoi ? 'Envoi en cours…' : incertain ? 'Renvoyer la commande' : 'Commander'}</span>
+        <span>{prix(total(choix, vente.formules, remise, vente.livraison))}</span>
+      </button>
+      {probleme && (
+        <p role="alert" className="alerte">
+          {probleme}
         </p>
       )}
     </form>
