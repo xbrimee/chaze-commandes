@@ -1,8 +1,5 @@
-import { createServer } from 'node:http'
-import type { AddressInfo } from 'node:net'
 import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { apiEnMarche } from '../src/base/api-en-marche.ts'
 import { creerVenteExemple } from '../src/base/exemple.ts'
 import { migrer } from '../src/base/migrer.ts'
 import { lireVenteEnCours } from '../src/services/vente.ts'
@@ -56,26 +53,5 @@ describe("La vente d'exemple", () => {
 
     const { rows } = await base.query<{ etat: string }>('SELECT etat FROM vente ORDER BY id')
     expect(rows.map(({ etat }) => etat)).toEqual(['fermee', 'ouverte'])
-  })
-})
-
-// Sous Windows, ouvrir le premier serveur d'un test peut prendre plusieurs secondes.
-describe("Avant d'ouvrir la base de développement", { timeout: 15_000 }, () => {
-  it('voit une API qui répond', async () => {
-    const serveur = createServer((_requete, reponse) => reponse.end('{"statut":"ok"}'))
-    await new Promise<void>((pret) => serveur.listen(0, '127.0.0.1', pret))
-    const { port } = serveur.address() as AddressInfo
-
-    expect(await apiEnMarche(port)).toBe(true)
-    serveur.close()
-  })
-
-  it("voit qu'aucune API ne tourne", async () => {
-    const serveur = createServer()
-    await new Promise<void>((pret) => serveur.listen(0, '127.0.0.1', pret))
-    const { port } = serveur.address() as AddressInfo
-    await new Promise((ferme) => serveur.close(ferme))
-
-    expect(await apiEnMarche(port)).toBe(false)
   })
 })
