@@ -320,3 +320,134 @@ describe('Retrait ou livraison', () => {
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }))
   })
 })
+
+describe('Vos coordonnées', () => {
+  const bouton = (nom: string | RegExp) => screen.getByRole('button', { name: nom })
+  const champ = (nom: string) => screen.getByRole('textbox', { name: nom }) as HTMLInputElement
+  const ecrire = (nom: string, valeur: string) => fireEvent.change(champ(nom), { target: { value: valeur } })
+  const ENREGISTREE = {
+    lignes: [{ formuleId: 1, quantite: 2, prixUnitaireXpf: 1000 }],
+    fraisLivraisonXpf: 100,
+    totalXpf: 2100,
+  }
+
+  /** 2 avec riz livrées vers Fare, jusqu’à l’écran des coordonnées. Les réponses suivent celle de la vente. */
+  async function jusquAuxCoordonnees(...envois: (Response | Error)[]) {
+    const appels = repondre(json(VENTE), ...envois)
+    render(<PageVente />)
+    await screen.findByRole('heading', { level: 1 })
+    fireEvent.click(bouton('Ajouter une part avec riz'))
+    fireEvent.click(bouton('Ajouter une part avec riz'))
+    fireEvent.click(bouton(/^Commander/))
+    fireEvent.click(screen.getByRole('radio', { name: /Fare/ }))
+    ecrire('Où la déposer ?', 'Devant le magasin')
+    fireEvent.click(bouton(/^Continuer/))
+    return appels
+  }
+
+  const remplir = () => {
+    ecrire('Nom', 'Client Exemple')
+    ecrire('Téléphone', '87 00 00 00')
+  }
+
+  /** Le corps envoyé par le n-ième appel à fetch, la vente étant le premier. */
+  const corps = (appels: ReturnType<typeof repondre>, n: number) =>
+    JSON.parse(appels.mock.calls[n]![1]!.body as string) as Record<string, unknown>
+
+  it('R13 : demande seulement le nom et le téléphone', async () => {
+    await jusquAuxCoordonnees()
+
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Vos coordonnées')
+    expect(screen.getAllByRole('textbox')).toHaveLength(2)
+    expect(champ('Téléphone').type).toBe('tel')
+    expect(bouton(/^Commander/).textContent).toMatch(/2\s100\sF/)
+  })
+
+  it('R13 : refuse d’envoyer sans nom ni bon téléphone, et dit quoi corriger', async () => {
+    const appels = await jusquAuxCoordonnees()
+    ecrire('Téléphone', '40123456')
+
+    fireEvent.click(bouton(/^Commander/))
+
+    expect(screen.getByText('Indiquez votre nom.')).toBeTruthy()
+    expect(screen.getByText('Indiquez un numéro à 8 chiffres qui commence par 87, 88 ou 89.')).toBeTruthy()
+    expect(champ('Nom').getAttribute('aria-invalid')).toBe('true')
+    expect(document.activeElement).toBe(champ('Nom'))
+    expect(appels).toHaveBeenCalledTimes(1)
+  })
+
+  it('R09 : envoie la commande sans prix, avec sa clé d’envoi (R17)', async () => {
+    const appels = await jusquAuxCoordonnees(json(ENREGISTREE, 201))
+    remplir()
+
+    fireEvent.click(bouton(/^Commander/))
+
+    await screen.findByRole('heading', { level: 1, name: 'Merci, Client.' })
+    expect(appels.mock.calls[1]![0]).toBe('/api/commandes')
+    const { cleEnvoi, ...demande } = corps(appels, 1)
+    expect(cleEnvoi).toMatch(/^[0-9a-f-]{36}$/)
+    expect(demande).toEqual({
+      nomClient: 'Client Exemple',
+      telephone: '87000000',
+      remise: 'fare',
+      lieuDepose: 'Devant le magasin',
+      lignes: [{ formuleId: 1, quantite: 2 }],
+    })
+  })
+
+  it('confirme la commande avec le total calculé par le serveur', async () => {
+    await jusquAuxCoordonnees(json({ ...ENREGISTREE, totalXpf: 2200 }, 201))
+    remplir()
+
+    fireEvent.click(bouton(/^Commander/))
+
+    expect(await screen.findByText('Votre commande est enregistrée.')).toBeTruthy()
+    expect(screen.getByText('2 avec riz')).toBeTruthy()
+    expect(screen.getByText('Livraison vers Fare : Devant le magasin')).toBeTruthy()
+    expect(screen.getByText(/2\s200\sF/)).toBeTruthy()
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }))
+  })
+
+  it('R07 : montre le refus du serveur et garde le formulaire', async () => {
+    await jusquAuxCoordonnees(json({ code: 'PARTS_INSUFFISANTES', message: 'Il ne reste qu’une part.' }, 409))
+    remplir()
+
+    fireEvent.click(bouton(/^Commander/))
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Il ne reste qu’une part.')
+    expect(champ('Nom').value).toBe('Client Exemple')
+  })
+
+  it('R17 : sans réseau, propose de renvoyer la même commande avec la même clé', async () => {
+    const appels = await jusquAuxCoordonnees(new TypeError('Failed to fetch'), json(ENREGISTREE, 201))
+    remplir()
+
+    fireEvent.click(bouton(/^Commander/))
+    expect((await screen.findByRole('alert')).textContent).toMatch(/pas partie/)
+    fireEvent.click(bouton(/^Commander/))
+
+    await screen.findByText('Votre commande est enregistrée.')
+    expect(corps(appels, 2).cleEnvoi).toBe(corps(appels, 1).cleEnvoi)
+  })
+
+  it('R17 : un double appui pendant l’envoi n’envoie la commande qu’une fois', async () => {
+    const appels = await jusquAuxCoordonnees()
+    appels.mockReturnValueOnce(new Promise(() => {}))
+    remplir()
+
+    fireEvent.click(bouton(/^Commander/))
+    fireEvent.click(bouton(/^Envoi/))
+
+    expect(appels).toHaveBeenCalledTimes(2)
+    expect(bouton(/^Envoi/).getAttribute('aria-disabled')).toBe('true')
+  })
+
+  it('revient au retrait sans perdre la livraison ni l’endroit', async () => {
+    await jusquAuxCoordonnees()
+
+    fireEvent.click(bouton('Modifier le retrait : Livraison vers Fare'))
+
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Où la récupérer ?')
+    expect(champ('Où la déposer ?').value).toBe('Devant le magasin')
+  })
+})
