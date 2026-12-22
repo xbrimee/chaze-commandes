@@ -28,3 +28,11 @@ export function changer(choix: Choix, formuleId: number, ecart: 1 | -1, restante
   if (ecart > 0 && nombreDeParts(choix) >= restantes) return choix
   return { ...choix, [formuleId]: actuel + ecart }
 }
+
+/** « 2 avec riz, 1 sans riz » : les parts choisies, dans l'ordre des formules. */
+export function resume(choix: Choix, formules: Formule[]) {
+  return formules
+    .filter(({ id }) => (choix[id] ?? 0) > 0)
+    .map(({ id, nom }) => `${choix[id]} ${nom}`)
+    .join(', ')
+}
