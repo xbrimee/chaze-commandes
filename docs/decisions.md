@@ -68,4 +68,6 @@ Chaque vente a son prix de livraison, et le nombre de parts à partir duquel ell
 
 La base de développement (PGlite, dans `donnees/`) n'accepte qu'un programme à la fois : deux à la fois peuvent l'abîmer. Chaque programme qui l'ouvre (l'API, `npm run migrer`, `npm run exemple`) réserve d'abord le port 39217 sur l'ordinateur. Le système ne donne un port qu'à un programme à la fois et le libère dès que ce programme s'arrête, même coupé brutalement. Si le port est pris, le programme refuse de s'exécuter.
 
+Accepté : le port est le même pour toutes les copies du projet sur un ordinateur, et un autre logiciel pourrait le prendre. Deux copies ne peuvent donc pas tourner en même temps, et l'API ne peut pas écouter sur 39217. Pour un seul développeur avec une seule copie, la simplicité l'emporte ; le message de refus donne le port en cause.
+
 Écarté : demander à l'API si elle répond. Elle peut tourner sur un autre port, être en train de démarrer ou ne pas répondre à temps. Écarté aussi : un fichier verrou avec le numéro du programme. Un programme coupé le laisse derrière lui, et le reprendre sans que deux programmes y arrivent en même temps demande un enchaînement fragile.
