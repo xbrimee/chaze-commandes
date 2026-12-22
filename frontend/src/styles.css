@@ -430,7 +430,7 @@ fieldset {
   height: 42px;
   padding: 0;
   border: 0;
-  border-bottom: 1px solid #ece3d340;
+  border-bottom: 1px solid #ece3d370;
   border-radius: 0;
   background: none;
   color: inherit;
@@ -441,7 +441,7 @@ fieldset {
 }
 
 .champ input::placeholder {
-  color: #ece3d342;
+  color: #ece3d38c;
   font-style: italic;
 }
 
@@ -452,6 +452,23 @@ fieldset {
 
 .champ input[aria-invalid='true'] {
   border-color: #eaa78c;
+}
+
+/* En erreur, le trait reste rouge : il s'épaissit pour montrer le focus. */
+.champ input[aria-invalid='true']:focus {
+  box-shadow: 0 1px 0 #eaa78c;
+}
+
+/* En couleurs forcées, le point du choix coché garde une couleur du système. */
+@media (forced-colors: active) {
+  .option input:checked {
+    border-color: Highlight;
+  }
+
+  .option input:checked::after {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
 }
 
 /* Au doigt, de quoi viser sans se tromper. */
