@@ -63,3 +63,9 @@ Le navigateur crée une clé par commande et la renvoie telle quelle s'il réess
 Chaque vente a son prix de livraison, et le nombre de parts à partir duquel elle est offerte. On peut ainsi changer le tarif d'une vente à l'autre sans toucher au code. Les frais comptés sont copiés dans la commande, comme les prix des plats : changer le tarif ne change pas un reçu déjà donné (R18). La base refuse des frais sur un retrait à Maroe.
 
 Écarté : des constantes dans le code, qu'il faudrait modifier et redéployer à chaque changement de tarif. Écarté aussi : recalculer les frais à la lecture d'une commande, qui changerait ses montants si le tarif change.
+
+## D12 : un verrou pour la base de développement
+
+La base de développement (PGlite, dans `donnees/`) n'accepte qu'un programme à la fois : deux à la fois peuvent l'abîmer. Chaque programme qui l'ouvre (l'API, `npm run migrer`, `npm run exemple`) crée d'abord le fichier `donnees.verrou` avec son numéro de processus, et le retire en s'arrêtant. S'il existe déjà, le programme refuse de s'exécuter, sauf si le processus noté est arrêté : il a été coupé avant de le retirer, on reprend le verrou.
+
+Écarté : demander à l'API si elle répond. Elle peut tourner sur un autre port, être en train de démarrer ou ne pas répondre à temps, et la commande ouvrirait la base quand même.

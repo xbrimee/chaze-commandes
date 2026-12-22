@@ -1,14 +1,6 @@
-import { apiEnMarche } from './api-en-marche.ts'
 import { creerVenteExemple } from './exemple.ts'
 import { migrer } from './migrer.ts'
 import { ouvrirBaseLocale } from './ouvrir-base-locale.ts'
-
-// La base de développement n'accepte qu'un programme à la fois : deux à la fois
-// peuvent l'abîmer. Si l'API répond, on s'arrête avant de l'ouvrir.
-if (await apiEnMarche(Number(process.env.PORT ?? 3000))) {
-  console.error("L'API tourne encore : arrêtez npm run dev (Ctrl + C), puis relancez npm run exemple.")
-  process.exit(1)
-}
 
 const base = ouvrirBaseLocale()
 

@@ -11,6 +11,7 @@ test-results/
 !.env.example
 .dev.vars
 donnees/
+donnees.verrou
 
 .DS_Store
 Thumbs.db
