@@ -194,3 +194,129 @@ describe('Choisir ses parts', () => {
     expect(bouton('Ajouter une part sans riz').hasAttribute('disabled')).toBe(true)
   })
 })
+
+describe('Retrait ou livraison', () => {
+  const bouton = (nom: string | RegExp) => screen.getByRole('button', { name: nom })
+  const option = (nom: string | RegExp) => screen.getByRole('radio', { name: nom })
+
+  /** Ouvre la vente, choisit des parts, puis passe à l’étape suivante. */
+  async function commander(avecRiz: number, sansRiz = 0) {
+    repondre(json(VENTE))
+    render(<PageVente />)
+    await screen.findByRole('heading', { level: 1 })
+    for (let i = 0; i < avecRiz; i++) fireEvent.click(bouton('Ajouter une part avec riz'))
+    for (let i = 0; i < sansRiz; i++) fireEvent.click(bouton('Ajouter une part sans riz'))
+    fireEvent.click(bouton(/^Commander/))
+  }
+
+  it('R11 : après « Commander », propose le retrait à Maroe ou la livraison vers Fare ou Parea', async () => {
+    await commander(2)
+
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Où la récupérer ?')
+    expect(screen.getAllByRole('radio')).toHaveLength(3)
+    expect((option(/Maroe/) as HTMLInputElement).checked).toBe(true)
+    expect(option(/Fare/)).toBeTruthy()
+    expect(option(/Parea/)).toBeTruthy()
+  })
+
+  it('R11 : le retrait à Maroe est gratuit', async () => {
+    await commander(2)
+
+    expect(bouton(/^Continuer/).textContent).toMatch(/2\s000\sF/)
+    expect(screen.queryByRole('textbox')).toBeNull()
+  })
+
+  it('R11 : la livraison ajoute ses frais au total', async () => {
+    await commander(2)
+
+    fireEvent.click(option(/Fare/))
+
+    expect(bouton(/^Continuer/).textContent).toMatch(/2\s100\sF/)
+    expect(screen.getByText(/Dont 100\sF de livraison/)).toBeTruthy()
+  })
+
+  it('R11 : la livraison est offerte dès 3 parts, toutes formules confondues', async () => {
+    await commander(2, 1)
+
+    fireEvent.click(option(/Parea/))
+
+    expect(bouton(/^Continuer/).textContent).toMatch(/3\s300\sF/)
+    expect(screen.getByText('Livraison offerte.')).toBeTruthy()
+  })
+
+  it('R13 : pour une livraison, demande où déposer la commande', async () => {
+    await commander(1)
+
+    fireEvent.click(option(/Fare/))
+
+    expect(screen.getByRole('textbox', { name: 'Où la déposer ?' })).toBeTruthy()
+  })
+
+  it('R11 : refuse de continuer une livraison sans endroit où déposer', async () => {
+    await commander(1)
+    fireEvent.click(option(/Fare/))
+
+    fireEvent.click(bouton(/^Continuer/))
+
+    const champ = screen.getByRole('textbox', { name: 'Où la déposer ?' })
+    expect(screen.getByRole('alert').textContent).toBe('Précisez où déposer votre commande.')
+    expect(champ.getAttribute('aria-invalid')).toBe('true')
+    expect(document.activeElement).toBe(champ)
+  })
+
+  it('R11 : le message disparaît dès que l’endroit est écrit', async () => {
+    await commander(1)
+    fireEvent.click(option(/Fare/))
+    fireEvent.click(bouton(/^Continuer/))
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Où la déposer ?' }), {
+      target: { value: 'Devant le magasin' },
+    })
+
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('rappelle les parts choisies, et y revient sans les perdre', async () => {
+    await commander(2, 1)
+
+    fireEvent.click(bouton(/2 avec riz, 1 sans riz/))
+
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(VENTE.plat)
+    expect(screen.getByRole('status', { name: 'Parts avec riz' }).textContent).toBe('2')
+    expect(screen.getByRole('status', { name: 'Parts sans riz' }).textContent).toBe('1')
+  })
+
+  it('garde le choix de livraison et l’endroit en revenant aux parts', async () => {
+    await commander(1)
+    fireEvent.click(option(/Parea/))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Où la déposer ?' }), {
+      target: { value: 'Devant la mairie' },
+    })
+
+    fireEvent.click(bouton(/1 avec riz/))
+    fireEvent.click(bouton(/^Commander/))
+
+    expect((option(/Parea/) as HTMLInputElement).checked).toBe(true)
+    expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('Devant la mairie')
+  })
+
+  it('R11 : recalcule le total quand on revient changer les parts', async () => {
+    await commander(2)
+    fireEvent.click(option(/Fare/))
+
+    fireEvent.click(bouton(/2 avec riz/))
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }))
+    fireEvent.click(bouton('Ajouter une part avec riz'))
+    fireEvent.click(bouton(/^Commander/))
+
+    expect(bouton(/^Continuer/).textContent).toMatch(/3\s000\sF/)
+    expect(screen.getByText('Livraison offerte.')).toBeTruthy()
+    expect((option(/Fare/) as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('met le titre de l’étape en avant pour les lecteurs d’écran', async () => {
+    await commander(1)
+
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }))
+  })
+})

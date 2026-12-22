@@ -1,8 +1,16 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { lireVente, type Lecture } from './api.ts'
 import sauce from './assets/sauce.webp'
 import { jourDeVente, limite, livraison, partsRestantes, prix } from './format.ts'
-import { changer, nombreDeParts, total, type Choix } from './panier.ts'
+import {
+  changer,
+  fraisDeLivraison,
+  nombreDeParts,
+  resume,
+  total,
+  type Choix,
+  type Remise,
+} from './panier.ts'
 import type { Formule, Vente } from './vente.ts'
 
 const majuscule = (texte: string) => texte.charAt(0).toUpperCase() + texte.slice(1)
@@ -81,11 +89,31 @@ function Cadre({ children, occupe = false }: { children: ReactNode; occupe?: boo
   )
 }
 
+type Etape = 'plat' | 'ou'
+
 function FicheVente({ vente }: { vente: Vente }) {
   const fin = limite(vente.dateLimite)
+  const [etape, setEtape] = useState<Etape>('plat')
   const [choix, setChoix] = useState<Choix>({})
   const [sansPart, setSansPart] = useState(false)
+  const [remise, setRemise] = useState<Remise>('maroe')
+  const [lieu, setLieu] = useState('')
   const parts = nombreDeParts(choix)
+  const titre = useRef<HTMLHeadingElement>(null)
+  const aAnnoncer = useRef(false)
+
+  // Après un changement d'étape, le titre reçoit le focus : un lecteur d'écran
+  // annonce la nouvelle étape, et le clavier repart du haut.
+  useEffect(() => {
+    if (!aAnnoncer.current) return
+    aAnnoncer.current = false
+    titre.current?.focus()
+  }, [etape])
+
+  function aller(suivante: Etape) {
+    aAnnoncer.current = true
+    setEtape(suivante)
+  }
 
   function modifier(formuleId: number, ecart: 1 | -1) {
     setChoix((avant) => changer(avant, formuleId, ecart, vente.partsRestantes))
@@ -97,13 +125,37 @@ function FicheVente({ vente }: { vente: Vente }) {
       setSansPart(true)
       return
     }
-    // Le choix du retrait ou de la livraison arrive avec la PR suivante (#28).
+    aller('ou')
+  }
+
+  if (etape === 'ou') {
+    return (
+      <Cadre>
+        <div className="texte avec-panneau">
+          <h1 key="ou" ref={titre} tabIndex={-1} className="titre">
+            Où la récupérer ?
+          </h1>
+          <p>À Maroe, ou déposée sur votre route vers Fare ou Parea.</p>
+        </div>
+        <PanneauRemise
+          vente={vente}
+          choix={choix}
+          remise={remise}
+          setRemise={setRemise}
+          lieu={lieu}
+          setLieu={setLieu}
+          retour={() => aller('plat')}
+        />
+      </Cadre>
+    )
   }
 
   return (
     <Cadre>
       <div className="texte avec-panneau">
-        <h1 className="titre">{vente.plat}</h1>
+        <h1 key="plat" ref={titre} tabIndex={-1} className="titre">
+          {vente.plat}
+        </h1>
       </div>
 
       <section className="carte" aria-labelledby="jour">
@@ -160,6 +212,112 @@ function FicheVente({ vente }: { vente: Vente }) {
         )}
       </section>
     </Cadre>
+  )
+}
+
+const REMISES: { id: Remise; nom: string; detail: string }[] = [
+  { id: 'maroe', nom: 'Je viens à Maroe', detail: 'Retrait gratuit.' },
+  { id: 'fare', nom: 'Livraison vers Fare', detail: 'Déposée sur votre route.' },
+  { id: 'parea', nom: 'Livraison vers Parea', detail: 'Déposée sur votre route.' },
+]
+
+type ProprietesRemise = {
+  vente: Vente
+  choix: Choix
+  remise: Remise
+  setRemise: (remise: Remise) => void
+  lieu: string
+  setLieu: (lieu: string) => void
+  retour: () => void
+}
+
+/** R11 : le retrait à Maroe, ou la livraison et l'endroit où déposer (R13). */
+function PanneauRemise({ vente, choix, remise, setRemise, lieu, setLieu, retour }: ProprietesRemise) {
+  const [sansLieu, setSansLieu] = useState(false)
+  const champ = useRef<HTMLInputElement>(null)
+  const livree = remise !== 'maroe'
+  const frais = fraisDeLivraison(remise, nombreDeParts(choix), vente.livraison)
+  const parts = resume(choix, vente.formules)
+
+  function continuer(evenement: FormEvent) {
+    evenement.preventDefault()
+    if (livree && !lieu.trim()) {
+      setSansLieu(true)
+      champ.current?.focus()
+      return
+    }
+    // Les coordonnées et l'envoi arrivent avec la PR suivante (#28).
+  }
+
+  return (
+    <form className="carte" noValidate onSubmit={continuer}>
+      <button type="button" className="retour" aria-label={`Modifier les parts : ${parts}`} onClick={retour}>
+        <svg className="trait" viewBox="0 0 14 14" aria-hidden="true">
+          <path d="M12 7H2M6 3 2 7l4 4" />
+        </svg>
+        <span>{parts}</span>
+      </button>
+
+      <fieldset>
+        <legend className="cache">Retrait ou livraison</legend>
+        {REMISES.map(({ id, nom, detail }) => (
+          <label key={id} className="option">
+            <span>
+              <span>{nom}</span>
+              <span className="petit">{detail}</span>
+            </span>
+            <input
+              type="radio"
+              name="remise"
+              value={id}
+              checked={remise === id}
+              onChange={() => {
+                setRemise(id)
+                setSansLieu(false)
+              }}
+            />
+          </label>
+        ))}
+      </fieldset>
+      <p className="petit note">{livraison(vente.livraison)}</p>
+
+      {livree && (
+        <div className="champ">
+          <label htmlFor="lieu">Où la déposer ?</label>
+          <input
+            id="lieu"
+            ref={champ}
+            value={lieu}
+            maxLength={200}
+            autoComplete="off"
+            autoCapitalize="sentences"
+            enterKeyHint="next"
+            placeholder="Devant le magasin, la mairie…"
+            aria-invalid={sansLieu || undefined}
+            aria-describedby={sansLieu ? 'sans-lieu' : undefined}
+            onChange={(evenement) => {
+              setLieu(evenement.target.value)
+              setSansLieu(false)
+            }}
+          />
+          {sansLieu && (
+            <p id="sans-lieu" role="alert" className="alerte">
+              Précisez où déposer votre commande.
+            </p>
+          )}
+        </div>
+      )}
+
+      <button type="submit" className="suite">
+        <span>Continuer</span>
+        <span>{prix(total(choix, vente.formules, remise, vente.livraison))}</span>
+      </button>
+      {livree && (
+        <p className="petit note">
+          {frais > 0 ? `Dont ${prix(frais)} de livraison.` : 'Livraison offerte.'}
+        </p>
+      )}
+    </form>
   )
 }
 
