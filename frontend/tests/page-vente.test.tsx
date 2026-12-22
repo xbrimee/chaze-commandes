@@ -300,6 +300,20 @@ describe('Retrait ou livraison', () => {
     expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('Devant la mairie')
   })
 
+  it('R11 : recalcule le total quand on revient changer les parts', async () => {
+    await commander(2)
+    fireEvent.click(option(/Fare/))
+
+    fireEvent.click(bouton(/2 avec riz/))
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }))
+    fireEvent.click(bouton('Ajouter une part avec riz'))
+    fireEvent.click(bouton(/^Commander/))
+
+    expect(bouton(/^Continuer/).textContent).toMatch(/3\s000\sF/)
+    expect(screen.getByText('Livraison offerte.')).toBeTruthy()
+    expect((option(/Fare/) as HTMLInputElement).checked).toBe(true)
+  })
+
   it('met le titre de l’étape en avant pour les lecteurs d’écran', async () => {
     await commander(1)
 
