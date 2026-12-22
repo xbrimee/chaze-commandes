@@ -36,6 +36,13 @@ describe('Les coordonnées', () => {
     })
   })
 
+  it('refuse un nom de plus de 100 caractères, comme le serveur', () => {
+    expect(verifierCoordonnees({ nom: ' ' + 'a'.repeat(100) + ' ', telephone: '87000000' })).toEqual({})
+    expect(verifierCoordonnees({ nom: 'a'.repeat(101), telephone: '87000000' })).toEqual({
+      nom: 'Le nom est trop long.',
+    })
+  })
+
   it('R13 : explique le format du téléphone', () => {
     expect(verifierCoordonnees({ nom: 'Client Exemple', telephone: '40123456' })).toEqual({
       telephone: 'Indiquez un numéro à 8 chiffres qui commence par 87, 88 ou 89.',

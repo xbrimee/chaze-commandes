@@ -67,6 +67,15 @@ describe('L’envoi de la commande', () => {
     expect(await envoyerCommande(DEMANDE)).toEqual({ etat: 'erreur' })
   })
 
+  it('abandonne un envoi resté sans réponse, pour que le client réessaie (R17)', async () => {
+    // Comme un réseau bloqué : rien n'arrive, jusqu'à ce que l'envoi soit abandonné.
+    vi.stubGlobal('fetch', (_adresse: string, { signal }: RequestInit) =>
+      new Promise((_, echoue) => signal?.addEventListener('abort', () => echoue(signal.reason))),
+    )
+
+    expect(await envoyerCommande(DEMANDE, 20)).toEqual({ etat: 'erreur' })
+  })
+
   it('traite une panne du serveur comme une erreur, pas comme un refus', async () => {
     repondre(json({ code: 'ERREUR_INTERNE', message: 'Un problème est survenu.' }, 500))
 
