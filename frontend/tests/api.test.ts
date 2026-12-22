@@ -30,6 +30,7 @@ function repondre(reponse: Response | Error) {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 describe('L’envoi de la commande', () => {
@@ -74,6 +75,23 @@ describe('L’envoi de la commande', () => {
     )
 
     expect(await envoyerCommande(DEMANDE, 20)).toEqual({ etat: 'erreur' })
+  })
+
+  it('abandonne aussi une réponse dont le corps n’arrive jamais', async () => {
+    // Les en-têtes sont arrivés, puis le réseau se bloque pendant la lecture du corps.
+    const bloquee = { ok: true, status: 201, json: () => new Promise(() => {}) } as Response
+    repondre(bloquee)
+
+    expect(await envoyerCommande(DEMANDE, 20)).toEqual({ etat: 'erreur' })
+  })
+
+  it('marche sans AbortSignal.timeout, absent avant iOS 16', async () => {
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
+      throw new TypeError('AbortSignal.timeout is not a function')
+    })
+    repondre(json(ENREGISTREE, 201))
+
+    expect(await envoyerCommande(DEMANDE)).toEqual({ etat: 'enregistree', commande: ENREGISTREE })
   })
 
   it('traite une panne du serveur comme une erreur, pas comme un refus', async () => {
