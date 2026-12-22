@@ -4,7 +4,7 @@ import { migrer } from './base/migrer.ts'
 import { ouvrirBaseLocale } from './base/ouvrir-base-locale.ts'
 
 const port = Number(process.env.PORT ?? 3000)
-const base = ouvrirBaseLocale()
+const base = await ouvrirBaseLocale()
 await migrer(base)
 
 serve({ fetch: creerApp({ base }).fetch, port }, (adresse) => {

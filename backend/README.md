@@ -24,7 +24,7 @@ npm run verifier   # lint, types, tests et construction, comme sur GitHub
 | `migrations/` | les fichiers SQL, numérotés |
 | `tests/` | les tests, avec Vitest |
 
-L'API met la base de développement à jour à son démarrage. Cette base, dans `donnees/`, n'accepte qu'un programme à la fois. Le fichier `donnees.verrou` le garantit : `npm run migrer` et `npm run exemple` refusent de s'exécuter tant que l'API tourne. Arrêter l'API avant de les lancer.
+L'API met la base de développement à jour à son démarrage. Cette base, dans `donnees/`, n'accepte qu'un programme à la fois. Un verrou le garantit : `npm run migrer` et `npm run exemple` refusent de s'exécuter tant que l'API tourne. Arrêter l'API avant de les lancer.
 
 `npm run exemple` ouvre une vente fictive (« Porc au caramel », 20 parts, avec ou sans riz, livraison à 100 F offerte dès 3 parts). Ses commandes ferment dans 7 jours à 20 h, heure de Tahiti. La relancer ferme la vente ouverte et en ouvre une nouvelle.
 

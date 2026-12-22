@@ -66,6 +66,6 @@ Chaque vente a son prix de livraison, et le nombre de parts à partir duquel ell
 
 ## D12 : un verrou pour la base de développement
 
-La base de développement (PGlite, dans `donnees/`) n'accepte qu'un programme à la fois : deux à la fois peuvent l'abîmer. Chaque programme qui l'ouvre (l'API, `npm run migrer`, `npm run exemple`) crée d'abord le fichier `donnees.verrou` avec son numéro de processus, et le retire en s'arrêtant. S'il existe déjà, le programme refuse de s'exécuter, sauf si le processus noté est arrêté : il a été coupé avant de le retirer, on reprend le verrou. Le verrou est écrit dans un brouillon puis mis en place d'un seul coup, pour qu'on ne lise jamais un verrou à moitié écrit, et un second fichier (`donnees.verrou.reprise`) empêche deux programmes de reprendre le même verrou abandonné.
+La base de développement (PGlite, dans `donnees/`) n'accepte qu'un programme à la fois : deux à la fois peuvent l'abîmer. Chaque programme qui l'ouvre (l'API, `npm run migrer`, `npm run exemple`) réserve d'abord le port 39217 sur l'ordinateur. Le système ne donne un port qu'à un programme à la fois et le libère dès que ce programme s'arrête, même coupé brutalement. Si le port est pris, le programme refuse de s'exécuter.
 
-Écarté : demander à l'API si elle répond. Elle peut tourner sur un autre port, être en train de démarrer ou ne pas répondre à temps, et la commande ouvrirait la base quand même.
+Écarté : demander à l'API si elle répond. Elle peut tourner sur un autre port, être en train de démarrer ou ne pas répondre à temps. Écarté aussi : un fichier verrou avec le numéro du programme. Un programme coupé le laisse derrière lui, et le reprendre sans que deux programmes y arrivent en même temps demande un enchaînement fragile.
