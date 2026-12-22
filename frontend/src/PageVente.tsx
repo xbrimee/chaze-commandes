@@ -416,6 +416,10 @@ function PanneauCoordonnees(proprietes: ProprietesCoordonnees) {
   const [erreurs, setErreurs] = useState<ErreursCoordonnees>({})
   const [probleme, setProbleme] = useState<string | null>(null)
   const [envoi, setEnvoi] = useState(false)
+  // La réponse s'est perdue : la commande a peut-être été enregistrée. Modifiée, elle
+  // recevrait une nouvelle clé et pourrait compter deux fois : elle reste figée (R17).
+  const [incertain, setIncertain] = useState(false)
+  const fige = envoi || incertain
   // Un second appui arrive parfois avant le nouvel affichage : le ref le voit tout de suite.
   const enCours = useRef(false)
   const champs = { nom: useRef<HTMLInputElement>(null), telephone: useRef<HTMLInputElement>(null) }
@@ -445,8 +449,13 @@ function PanneauCoordonnees(proprietes: ProprietesCoordonnees) {
     const resultat = await envoyerCommande({ cleEnvoi: cle.current.cle, ...demande })
     enCours.current = false
     setEnvoi(false)
-    if (resultat.etat === 'enregistree') enregistree(resultat.commande)
-    else setProbleme(resultat.etat === 'refusee' ? resultat.message : ENVOI_PERDU)
+    if (resultat.etat === 'enregistree') {
+      enregistree(resultat.commande)
+      return
+    }
+    // Un refus n'a rien enregistré : la commande redevient modifiable.
+    setIncertain(resultat.etat === 'erreur')
+    setProbleme(resultat.etat === 'refusee' ? resultat.message : ENVOI_PERDU)
   }
 
   const champ = (id: keyof Coordonnees, libelle: string, reglages: object) => (
@@ -456,6 +465,7 @@ function PanneauCoordonnees(proprietes: ProprietesCoordonnees) {
         id={id}
         ref={champs[id]}
         value={coordonnees[id]}
+        readOnly={fige}
         aria-invalid={erreurs[id] ? true : undefined}
         aria-describedby={erreurs[id] ? `erreur-${id}` : undefined}
         onChange={(evenement) => changer(id, evenement.target.value)}
@@ -475,7 +485,7 @@ function PanneauCoordonnees(proprietes: ProprietesCoordonnees) {
         type="button"
         className="retour"
         aria-label={`Modifier le retrait : ${NOMS_REMISE[remise]}`}
-        disabled={envoi}
+        disabled={fige}
         onClick={retour}
       >
         <svg className="trait" viewBox="0 0 14 14" aria-hidden="true">
@@ -498,7 +508,7 @@ function PanneauCoordonnees(proprietes: ProprietesCoordonnees) {
       })}
 
       <button type="submit" className="suite" aria-disabled={envoi || undefined}>
-        <span>{envoi ? 'Envoi en cours…' : 'Commander'}</span>
+        <span>{envoi ? 'Envoi en cours…' : incertain ? 'Renvoyer la commande' : 'Commander'}</span>
         <span>{prix(total(choix, vente.formules, remise, vente.livraison))}</span>
       </button>
       {probleme && (
