@@ -316,6 +316,158 @@ button {
   font: 300 22px / 1.2 News, serif;
 }
 
+/* Le titre reçoit le focus à chaque étape, pour les lecteurs d'écran : pas de contour autour. */
+.titre:focus {
+  outline: none;
+}
+
+/* Réservé aux lecteurs d'écran. */
+.cache {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.retour {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 14px;
+  font-size: 15px;
+  font-style: italic;
+  color: var(--cendre);
+  transition: color 0.2s;
+}
+
+.retour:hover {
+  color: var(--lin);
+}
+
+.retour .trait {
+  width: 14px;
+  height: 14px;
+  transition: translate 0.25s;
+}
+
+.retour:hover .trait {
+  translate: -2px 0;
+}
+
+fieldset {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.option {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 62px;
+  padding: 10px 0;
+  border-top: 1px solid var(--filet);
+  cursor: pointer;
+}
+
+.option:last-of-type {
+  border-bottom: 1px solid var(--filet);
+}
+
+.option > span {
+  display: flex;
+  flex-direction: column;
+  font-size: 17px;
+  line-height: 1.3;
+}
+
+.option input {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1px solid #ece3d366;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+
+.option:hover input:not(:checked) {
+  border-color: #ece3d3b0;
+}
+
+.option input:checked {
+  border-color: var(--lin);
+}
+
+.option input:checked::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--lin);
+}
+
+.champ {
+  margin-top: 18px;
+}
+
+.champ label {
+  display: block;
+  font-size: 14.5px;
+  font-style: italic;
+  color: var(--cendre);
+}
+
+.champ input {
+  width: 100%;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid #ece3d340;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 19px;
+  caret-color: var(--lin);
+  transition: border-color 0.2s;
+}
+
+.champ input::placeholder {
+  color: #ece3d342;
+  font-style: italic;
+}
+
+.champ input:focus {
+  outline: none;
+  border-color: var(--lin);
+}
+
+.champ input[aria-invalid='true'] {
+  border-color: #eaa78c;
+}
+
+/* Au doigt, de quoi viser sans se tromper. */
+@media (pointer: coarse) {
+  .retour {
+    min-height: 44px;
+  }
+}
+
+/* Sur un téléphone, le champ s'arrête au-dessus du bouton collé en bas quand il reçoit le focus. */
+@media (max-width: 760px), (max-aspect-ratio: 4/5), (max-height: 520px) {
+  .champ input {
+    scroll-margin-bottom: 100px;
+  }
+}
+
 /* Sur un téléphone, debout ou couché : la photo en haut, puis la vente, et la page défile. */
 @media (max-width: 760px), (max-aspect-ratio: 4/5), (max-height: 520px) {
   .cadre {
