@@ -30,7 +30,7 @@ function ligne(programme: ChildProcessWithoutNullStreams) {
 /** Lance un programme qui essaie de prendre le verrou dès qu'il lit une heure de départ. */
 function programme() {
   const module = pathToFileURL(join(import.meta.dirname, '../src/base/verrou.ts')).href
-  const code = `import { prendreVerrou } from '${module}'
+  const code = `import { prendreVerrou } from ${JSON.stringify(module)}
 console.log('prêt')
 process.stdin.once('data', async (depart) => {
   while (Date.now() < Number(depart)) {}
