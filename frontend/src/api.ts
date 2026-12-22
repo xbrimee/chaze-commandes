@@ -1,3 +1,4 @@
+import type { Demande } from './commande.ts'
 import type { Vente } from './vente.ts'
 
 export type Lecture = { etat: 'vente'; vente: Vente } | { etat: 'aucune' } | { etat: 'erreur' }
@@ -13,6 +14,46 @@ export async function lireVente(): Promise<Lecture> {
     return estVente(corps) ? { etat: 'vente', vente: corps } : { etat: 'erreur' }
   } catch {
     // Pas de réseau, ou une réponse qui n'est pas du JSON.
+    return { etat: 'erreur' }
+  }
+}
+
+/** La commande enregistrée, telle que le serveur l'a calculée (R09). */
+export type CommandeEnregistree = {
+  lignes: { formuleId: number; quantite: number; prixUnitaireXpf: number }[]
+  fraisLivraisonXpf: number
+  totalXpf: number
+}
+
+export type Envoi =
+  | { etat: 'enregistree'; commande: CommandeEnregistree }
+  | { etat: 'refusee'; code: string; message: string }
+  | { etat: 'erreur' }
+
+/**
+ * Envoie la commande. Un refus du serveur garde son message, fait pour le client.
+ * Sans réseau ou en cas de panne, la commande a pu partir ou non : le client
+ * réessaie avec la même clé, et le serveur ne l'enregistre qu'une fois (R17).
+ */
+export async function envoyerCommande(demande: Demande): Promise<Envoi> {
+  try {
+    const reponse = await fetch('/api/commandes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(demande),
+    })
+    const corps: unknown = await reponse.json()
+    if (reponse.ok) {
+      return estCommande(corps) ? { etat: 'enregistree', commande: corps } : { etat: 'erreur' }
+    }
+    if (reponse.status < 500 && estObjet(corps)) {
+      const { code, message } = corps
+      if (typeof code === 'string' && typeof message === 'string') {
+        return { etat: 'refusee', code, message }
+      }
+    }
+    return { etat: 'erreur' }
+  } catch {
     return { etat: 'erreur' }
   }
 }
@@ -42,6 +83,22 @@ function estVente(corps: unknown): corps is Vente {
         estEntier(formule.id) &&
         typeof formule.nom === 'string' &&
         estEntier(formule.prixXpf),
+    )
+  )
+}
+
+function estCommande(corps: unknown): corps is CommandeEnregistree {
+  return (
+    estObjet(corps) &&
+    estEntier(corps.fraisLivraisonXpf) &&
+    estEntier(corps.totalXpf) &&
+    Array.isArray(corps.lignes) &&
+    corps.lignes.every(
+      (ligne: unknown) =>
+        estObjet(ligne) &&
+        estEntier(ligne.formuleId) &&
+        estEntier(ligne.quantite) &&
+        estEntier(ligne.prixUnitaireXpf),
     )
   )
 }
