@@ -12,6 +12,9 @@ export type Demande = {
 
 export type Coordonnees = { nom: string; telephone: string }
 
+/** La longueur que le serveur accepte, après retrait des espaces autour. */
+export const NOM_MAX = 100
+
 export type ErreursCoordonnees = Partial<Record<keyof Coordonnees, string>>
 
 /**
@@ -27,6 +30,7 @@ export function telephoneLu(saisi: string) {
 export function verifierCoordonnees({ nom, telephone }: Coordonnees) {
   const erreurs: ErreursCoordonnees = {}
   if (!nom.trim()) erreurs.nom = 'Indiquez votre nom.'
+  else if (nom.trim().length > NOM_MAX) erreurs.nom = 'Le nom est trop long.'
   if (!telephoneLu(telephone)) {
     erreurs.telephone = 'Indiquez un numéro à 8 chiffres qui commence par 87, 88 ou 89.'
   }

@@ -34,13 +34,16 @@ export type Envoi =
  * Envoie la commande. Un refus du serveur garde son message, fait pour le client.
  * Sans réseau ou en cas de panne, la commande a pu partir ou non : le client
  * réessaie avec la même clé, et le serveur ne l'enregistre qu'une fois (R17).
+ * Au-delà de delaiMs, réponse comprise, l'envoi est abandonné et compte comme une erreur.
  */
-export async function envoyerCommande(demande: Demande): Promise<Envoi> {
+export async function envoyerCommande(demande: Demande, delaiMs = 15_000): Promise<Envoi> {
   try {
     const reponse = await fetch('/api/commandes', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(demande),
+      // Une réponse qui n'arrive jamais devient une erreur : le client peut réessayer.
+      signal: AbortSignal.timeout(delaiMs),
     })
     const corps: unknown = await reponse.json()
     if (reponse.ok) {
