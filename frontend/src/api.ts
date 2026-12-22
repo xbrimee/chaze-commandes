@@ -1,3 +1,4 @@
+import type { Demande } from './commande.ts'
 import type { Vente } from './vente.ts'
 
 export type Lecture = { etat: 'vente'; vente: Vente } | { etat: 'aucune' } | { etat: 'erreur' }
@@ -14,6 +15,61 @@ export async function lireVente(): Promise<Lecture> {
   } catch {
     // Pas de réseau, ou une réponse qui n'est pas du JSON.
     return { etat: 'erreur' }
+  }
+}
+
+/** La commande enregistrée, telle que le serveur l'a calculée (R09). */
+export type CommandeEnregistree = {
+  lignes: { formuleId: number; quantite: number; prixUnitaireXpf: number }[]
+  fraisLivraisonXpf: number
+  totalXpf: number
+}
+
+export type Envoi =
+  | { etat: 'enregistree'; commande: CommandeEnregistree }
+  | { etat: 'refusee'; code: string; message: string }
+  | { etat: 'erreur' }
+
+/**
+ * Envoie la commande. Un refus du serveur garde son message, fait pour le client.
+ * Sans réseau ou en cas de panne, la commande a pu partir ou non : le client
+ * réessaie avec la même clé, et le serveur ne l'enregistre qu'une fois (R17).
+ * Au-delà de delaiMs, réponse comprise, l'envoi est abandonné et compte comme une erreur.
+ */
+export async function envoyerCommande(demande: Demande, delaiMs = 15_000): Promise<Envoi> {
+  // AbortController et setTimeout plutôt qu'AbortSignal.timeout, absent avant iOS 16.
+  const abandon = new AbortController()
+  let minuterie: ReturnType<typeof setTimeout> | undefined
+  const delai = new Promise<never>((_, depasse) => {
+    minuterie = setTimeout(() => {
+      abandon.abort()
+      depasse(new Error('Délai dépassé'))
+    }, delaiMs)
+  })
+  try {
+    const envoi = fetch('/api/commandes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(demande),
+      signal: abandon.signal,
+    })
+    // Le délai couvre l'arrivée de la réponse et la lecture de son corps.
+    const reponse = await Promise.race([envoi, delai])
+    const corps: unknown = await Promise.race([reponse.json(), delai])
+    if (reponse.ok) {
+      return estCommande(corps) ? { etat: 'enregistree', commande: corps } : { etat: 'erreur' }
+    }
+    if (reponse.status < 500 && estObjet(corps)) {
+      const { code, message } = corps
+      if (typeof code === 'string' && typeof message === 'string') {
+        return { etat: 'refusee', code, message }
+      }
+    }
+    return { etat: 'erreur' }
+  } catch {
+    return { etat: 'erreur' }
+  } finally {
+    clearTimeout(minuterie)
   }
 }
 
@@ -42,6 +98,22 @@ function estVente(corps: unknown): corps is Vente {
         estEntier(formule.id) &&
         typeof formule.nom === 'string' &&
         estEntier(formule.prixXpf),
+    )
+  )
+}
+
+function estCommande(corps: unknown): corps is CommandeEnregistree {
+  return (
+    estObjet(corps) &&
+    estEntier(corps.fraisLivraisonXpf) &&
+    estEntier(corps.totalXpf) &&
+    Array.isArray(corps.lignes) &&
+    corps.lignes.every(
+      (ligne: unknown) =>
+        estObjet(ligne) &&
+        estEntier(ligne.formuleId) &&
+        estEntier(ligne.quantite) &&
+        estEntier(ligne.prixUnitaireXpf),
     )
   )
 }
