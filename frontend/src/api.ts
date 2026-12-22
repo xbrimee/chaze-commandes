@@ -37,15 +37,25 @@ export type Envoi =
  * Au-delà de delaiMs, réponse comprise, l'envoi est abandonné et compte comme une erreur.
  */
 export async function envoyerCommande(demande: Demande, delaiMs = 15_000): Promise<Envoi> {
+  // AbortController et setTimeout plutôt qu'AbortSignal.timeout, absent avant iOS 16.
+  const abandon = new AbortController()
+  let minuterie: ReturnType<typeof setTimeout> | undefined
+  const delai = new Promise<never>((_, depasse) => {
+    minuterie = setTimeout(() => {
+      abandon.abort()
+      depasse(new Error('Délai dépassé'))
+    }, delaiMs)
+  })
   try {
-    const reponse = await fetch('/api/commandes', {
+    const envoi = fetch('/api/commandes', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(demande),
-      // Une réponse qui n'arrive jamais devient une erreur : le client peut réessayer.
-      signal: AbortSignal.timeout(delaiMs),
+      signal: abandon.signal,
     })
-    const corps: unknown = await reponse.json()
+    // Le délai couvre l'arrivée de la réponse et la lecture de son corps.
+    const reponse = await Promise.race([envoi, delai])
+    const corps: unknown = await Promise.race([reponse.json(), delai])
     if (reponse.ok) {
       return estCommande(corps) ? { etat: 'enregistree', commande: corps } : { etat: 'erreur' }
     }
@@ -58,6 +68,8 @@ export async function envoyerCommande(demande: Demande, delaiMs = 15_000): Promi
     return { etat: 'erreur' }
   } catch {
     return { etat: 'erreur' }
+  } finally {
+    clearTimeout(minuterie)
   }
 }
 
