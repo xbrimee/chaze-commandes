@@ -450,6 +450,11 @@ fieldset {
   border-color: var(--lin);
 }
 
+/* Figé pendant l'envoi : le texte s'efface un peu, la saisie ne répond plus. */
+.champ input:read-only {
+  color: var(--cendre);
+}
+
 .champ input[aria-invalid='true'] {
   border-color: #eaa78c;
 }
@@ -469,6 +474,48 @@ fieldset {
     forced-color-adjust: none;
     background: Highlight;
   }
+}
+
+/* La confirmation : le jour, ce qui a été commandé, puis le total, comme un ticket. */
+.carte > h2 {
+  font: 300 25px / 1.1 News, serif;
+  letter-spacing: -0.012em;
+}
+
+.recu {
+  margin-top: 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.recu li {
+  padding: 13px 0;
+  border-top: 1px solid var(--filet);
+  font-size: 17px;
+  line-height: 1.35;
+}
+
+.recu li:last-child {
+  border-bottom: 1px solid var(--filet);
+}
+
+.total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.total span:first-child {
+  font-size: 14.5px;
+  font-style: italic;
+  color: var(--cendre);
+}
+
+.total span:last-child {
+  font: 300 25px / 1 News, serif;
+  letter-spacing: -0.012em;
 }
 
 /* Au doigt, de quoi viser sans se tromper. */

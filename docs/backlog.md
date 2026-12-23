@@ -19,8 +19,8 @@ Les tâches sont dans l'ordre où elles seront faites. Chacune devient une issue
 ## Itération 3 : le parcours du client
 
 - [ ] Maquette essayée sur téléphone par deux ou trois personnes
-- [ ] Page de la vente
-- [ ] Formulaire de commande
+- [x] Page de la vente
+- [x] Formulaire de commande
 - [ ] Confirmation, et page quand les commandes sont fermées
 - [ ] Annuler sa commande depuis le lien de confirmation (R12, R19)
 
