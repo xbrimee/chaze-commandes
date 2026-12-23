@@ -12,12 +12,16 @@ npm run verifier   # lint, types, tests et construction, comme sur GitHub
 
 En développement, Vite renvoie les appels à `/api` vers l'API, sur le port 3000. Le site et l'API ont donc la même adresse, comme en ligne.
 
+Le site a deux pages : la vente, à toute adresse, et la commande d'un client, à `/commande/<jeton>` (D13). Vite sert `index.html` pour ces deux adresses. En ligne, le serveur devra faire de même.
+
 | Fichier | Rôle |
 |---|---|
 | `index.html` | la page qui charge le site |
-| `src/main.tsx` | démarre React |
+| `src/main.tsx` | démarre React, avec la page qui correspond à l'adresse |
+| `src/adresse.ts` | lit le jeton d'une adresse `/commande/<jeton>` |
 | `src/PageVente.tsx` | la page de la vente et ses états : chargement, vente, aucune vente, erreur |
-| `src/Cadre.tsx`, `src/Recu.tsx` | le cadre de la page, et le reçu d'une commande |
+| `src/PageCommande.tsx` | la page du lien d'une commande : chargement, commande, lien inconnu, erreur |
+| `src/Cadre.tsx`, `src/Recu.tsx` | le cadre commun aux deux pages, et le reçu d'une commande |
 | `src/api.ts` | les appels à l'API |
 | `src/format.ts` | les prix, les dates en heure de Tahiti, les parts et la livraison, en toutes lettres |
 | `src/vente.ts` | la forme de la vente renvoyée par l'API |
