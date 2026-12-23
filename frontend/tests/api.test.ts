@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { envoyerCommande } from '../src/api.ts'
+import { envoyerCommande, lireCommande } from '../src/api.ts'
 import type { Demande } from '../src/commande.ts'
 
 const DEMANDE: Demande = {
@@ -106,5 +106,49 @@ describe('L’envoi de la commande', () => {
 
     repondre(json({ totalXpf: 'beaucoup' }, 201))
     expect(await envoyerCommande(DEMANDE)).toEqual({ etat: 'erreur' })
+  })
+})
+
+describe('La commande d’un lien', () => {
+  const JETON = '9b2e6f1c-7d4a-4e8b-a3c5-1f0d2e3b4c5a'
+  const VUE = {
+    jeton: JETON,
+    etat: 'enregistree',
+    remise: 'fare',
+    lignes: [{ formuleId: 1, nom: 'avec riz', quantite: 2, prixUnitaireXpf: 1000 }],
+    fraisLivraisonXpf: 100,
+    totalXpf: 2100,
+    vente: { plat: 'Porc au caramel', dateVente: '2027-01-08', dateLimite: '2027-01-07T06:00:00.000Z' },
+  }
+
+  it('R18 : lit la commande à GET /api/commandes/:jeton', async () => {
+    const appels = repondre(json(VUE, 200))
+
+    expect(await lireCommande(JETON)).toEqual({ etat: 'commande', commande: VUE })
+    expect(appels).toHaveBeenCalledWith(`/api/commandes/${JETON}`)
+  })
+
+  it('dit qu’un jeton inconnu du serveur ne mène à aucune commande', async () => {
+    repondre(json({ code: 'COMMANDE_INCONNUE', message: 'Cette commande n’existe pas.' }, 404))
+
+    expect(await lireCommande(JETON)).toEqual({ etat: 'inconnue' })
+  })
+
+  it('ne demande rien au serveur pour un lien abîmé', async () => {
+    const appels = repondre(json(VUE, 200))
+
+    expect(await lireCommande('9b2e6f1c-7d4a')).toEqual({ etat: 'inconnue' })
+    expect(await lireCommande('..%2F..%2Fvente')).toEqual({ etat: 'inconnue' })
+    expect(appels).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['sans réseau', new TypeError('Failed to fetch')],
+    ['en panne', json({ code: 'ERREUR_INTERNE', message: 'Un problème est survenu.' }, 500)],
+    ['avec une réponse illisible', json({ ...VUE, etat: 'perdue' }, 200)],
+  ])('signale une erreur %s, pour que le client réessaie', async (_cas, reponse) => {
+    repondre(reponse)
+
+    expect(await lireCommande(JETON)).toEqual({ etat: 'erreur' })
   })
 })

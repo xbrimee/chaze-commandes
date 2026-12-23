@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
 import { envoyerCommande, lireVente, type CommandeEnregistree, type Lecture } from './api.ts'
 import sauce from './assets/sauce.webp'
+import { Cadre } from './Cadre.tsx'
 import {
   cleEnvoi,
   NOM_MAX,
@@ -11,10 +12,11 @@ import {
   type Demande,
   type ErreursCoordonnees,
 } from './commande.ts'
-import { jourDeVente, limite, livraison, partsRestantes, prix } from './format.ts'
+import { jourDeVente, limite, livraison, majuscule, partsRestantes, prix } from './format.ts'
 import {
   changer,
   fraisDeLivraison,
+  NOMS_REMISE,
   nombreDeParts,
   proposes,
   resume,
@@ -22,9 +24,8 @@ import {
   type Choix,
   type Remise,
 } from './panier.ts'
+import { Recu } from './Recu.tsx'
 import type { Formule, Vente } from './vente.ts'
-
-const majuscule = (texte: string) => texte.charAt(0).toUpperCase() + texte.slice(1)
 
 export function PageVente() {
   // null tant que la réponse n'est pas arrivée.
@@ -93,22 +94,6 @@ export function PageVente() {
     )
   }
   return <FicheVente vente={lecture.vente} actualiser={actualiser} />
-}
-
-/** La photo du plat en fond, le logo en haut, et le contenu de la page. */
-function Cadre({ children, occupe = false }: { children: ReactNode; occupe?: boolean }) {
-  return (
-    <div className="cadre">
-      <div className="photo" aria-hidden="true" />
-      <header className="haut">
-        <span className="logo" role="img" aria-label="Chaze" />
-        <span className="lieu">Maroe, Huahine</span>
-      </header>
-      <main className="vue" aria-busy={occupe || undefined}>
-        {children}
-      </main>
-    </div>
-  )
 }
 
 type Etape = 'plat' | 'ou' | 'qui' | 'merci'
@@ -180,17 +165,13 @@ function FicheVente({ vente, actualiser }: { vente: Vente; actualiser: () => voi
           </h1>
           <p>Votre commande est enregistrée.</p>
         </div>
-        <section className="carte" aria-labelledby="recu">
-          <h2 id="recu">{majuscule(jourDeVente(vente.dateVente))}</h2>
-          <ul className="recu" role="list">
-            <li>{resume(servies, vente.formules)}</li>
-            <li>{remise === 'maroe' ? NOMS_REMISE.maroe : `${NOMS_REMISE[remise]} : ${lieu.trim()}`}</li>
-          </ul>
-          <p className="total">
-            <span>Total</span>
-            <span>{prix(commande.totalXpf)}</span>
-          </p>
-        </section>
+        <Recu
+          dateVente={vente.dateVente}
+          parts={resume(servies, vente.formules)}
+          remise={remise === 'maroe' ? NOMS_REMISE.maroe : `${NOMS_REMISE[remise]} : ${lieu.trim()}`}
+          libelleTotal="Total"
+          totalXpf={commande.totalXpf}
+        />
       </Cadre>
     )
   }
@@ -420,12 +401,6 @@ function PanneauRemise({ vente, choix, remise, setRemise, lieu, setLieu, retour,
       )}
     </form>
   )
-}
-
-const NOMS_REMISE: Record<Remise, string> = {
-  maroe: 'Retrait à Maroe',
-  fare: 'Livraison vers Fare',
-  parea: 'Livraison vers Parea',
 }
 
 const ENVOI_PERDU =

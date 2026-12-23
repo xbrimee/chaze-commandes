@@ -3,6 +3,9 @@ import type { Livraison } from './vente.ts'
 // Une espace insécable garde « 1 000 F » ou « 20 h » sur une seule ligne.
 const _ = '\u00a0'
 
+/** « vendredi 8 janvier » donne « Vendredi 8 janvier ». */
+export const majuscule = (texte: string) => texte.charAt(0).toUpperCase() + texte.slice(1)
+
 /** 1300 donne « 1 300 F » (R10). */
 export function prix(xpf: number) {
   const chiffres = String(xpf).replace(/\B(?=(\d{3})+$)/g, _)

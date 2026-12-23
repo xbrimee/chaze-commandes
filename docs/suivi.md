@@ -21,7 +21,7 @@ Ce tableau relie chaque règle à la tâche qui la réalise et au test qui la v�
 | R15 | effacement après la vente | haute | | |
 | R16 | aucune donnée réelle dans le dépôt | haute | | |
 | R17 | envoi reçu deux fois | haute | #11, #28, #38 | `enregistrement.test.ts`, `route-commandes.test.ts`, `simultane.test.ts`, `commande.test.ts` (frontend), `api.test.ts`, `page-vente.test.tsx` |
-| R18 | prix et frais gardés | moyenne | #9, #21, #38 | `enregistrement.test.ts`, `route-commandes.test.ts` |
+| R18 | prix et frais gardés | moyenne | #9, #21, #38 | `enregistrement.test.ts`, `route-commandes.test.ts`, `api.test.ts` |
 | R19 | annulation par le client jusqu'à la date limite | moyenne | | |
 
 ## Recette

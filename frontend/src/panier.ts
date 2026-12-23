@@ -5,6 +5,12 @@ export type Choix = Record<number, number>
 
 export type Remise = 'maroe' | 'fare' | 'parea'
 
+export const NOMS_REMISE: Record<Remise, string> = {
+  maroe: 'Retrait à Maroe',
+  fare: 'Livraison vers Fare',
+  parea: 'Livraison vers Parea',
+}
+
 export function nombreDeParts(choix: Choix) {
   return Object.values(choix).reduce((somme, parts) => somme + parts, 0)
 }
