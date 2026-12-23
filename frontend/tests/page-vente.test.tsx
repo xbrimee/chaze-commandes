@@ -566,6 +566,24 @@ describe('Vos coordonnées', () => {
     expect(screen.getByText('2 avec riz')).toBeTruthy()
   })
 
+  it('R07 : une formule retirée puis remise par les relectures repart de zéro', async () => {
+    const relecture = relectureEnAttente()
+    await jusquAuxCoordonnees(partsRefusees(), relecture.reponse, partsRefusees(), json(VENTE))
+    remplir()
+    fireEvent.click(bouton(/^Commander/))
+    await screen.findByRole('heading', { level: 1, name: 'Porc au caramel' })
+    fireEvent.click(bouton(/^Commander/))
+    fireEvent.click(bouton(/^Continuer/))
+
+    // La relecture retire la formule pendant que le client est sur ses coordonnées,
+    // puis une seconde relecture la remet.
+    await relecture.arriver(AUTRE_VENTE)
+    fireEvent.click(bouton(/^Commander/))
+    expect(await screen.findByText(/1\s000\sF/)).toBeTruthy()
+
+    expect(screen.getByRole('status', { name: 'Parts avec riz' }).textContent).toBe('0')
+  })
+
   it('R17 : sans réseau, propose de renvoyer la même commande avec la même clé', async () => {
     const appels = await jusquAuxCoordonnees(new TypeError('Failed to fetch'), json(ENREGISTREE, 201))
     remplir()
