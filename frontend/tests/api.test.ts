@@ -145,7 +145,8 @@ describe('La commande d’un lien', () => {
   it.each([
     ['sans réseau', new TypeError('Failed to fetch')],
     ['en panne', json({ code: 'ERREUR_INTERNE', message: 'Un problème est survenu.' }, 500)],
-    ['avec une réponse illisible', json({ ...VUE, etat: 'perdue' }, 200)],
+    ['avec un état inconnu', json({ ...VUE, etat: 'perdue' }, 200)],
+    ['avec une réponse illisible', new Response('<html>', { status: 200 })],
   ])('signale une erreur %s, pour que le client réessaie', async (_cas, reponse) => {
     repondre(reponse)
 
