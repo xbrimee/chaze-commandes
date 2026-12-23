@@ -33,6 +33,8 @@ function repondre(...reponses: (Response | Error)[]) {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  // La confirmation remplace l'adresse par celle du lien.
+  history.replaceState(null, '', '/')
 })
 
 describe('La page de la vente', () => {
@@ -328,6 +330,7 @@ describe('Vos coordonnées', () => {
   const champ = (nom: string) => screen.getByRole('textbox', { name: nom }) as HTMLInputElement
   const ecrire = (nom: string, valeur: string) => fireEvent.change(champ(nom), { target: { value: valeur } })
   const ENREGISTREE = {
+    jeton: '9b2e6f1c-7d4a-4e8b-a3c5-1f0d2e3b4c5a',
     lignes: [{ formuleId: 1, quantite: 2, prixUnitaireXpf: 1000 }],
     fraisLivraisonXpf: 100,
     totalXpf: 2100,
@@ -403,12 +406,25 @@ describe('Vos coordonnées', () => {
 
     fireEvent.click(bouton(/^Commander/))
 
-    expect(await screen.findByText('Votre commande est enregistrée.')).toBeTruthy()
+    expect(await screen.findByText('On vous dépose votre commande vendredi 8 janvier.')).toBeTruthy()
     expect(screen.getByText('2 avec riz')).toBeTruthy()
     expect(screen.getByRole('list').getAttribute('role')).toBe('list')
     expect(screen.getByText('Livraison vers Fare : Devant le magasin')).toBeTruthy()
+    expect(screen.getByText('À payer à la livraison')).toBeTruthy()
     expect(screen.getByText(/2\s200\sF/)).toBeTruthy()
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }))
+  })
+
+  it('donne le lien de la commande (D13), et l’adresse devient ce lien', async () => {
+    await jusquAuxCoordonnees(json(ENREGISTREE, 201))
+    remplir()
+
+    fireEvent.click(bouton(/^Commander/))
+
+    const lien = await screen.findByRole('link', { name: /\/commande\/9b2e6f1c-/ })
+    expect(lien.getAttribute('href')).toBe('/commande/9b2e6f1c-7d4a-4e8b-a3c5-1f0d2e3b4c5a')
+    // Recharger la page montre la commande, et non un formulaire vide à renvoyer.
+    expect(location.pathname).toBe('/commande/9b2e6f1c-7d4a-4e8b-a3c5-1f0d2e3b4c5a')
   })
 
   it('montre sur cet écran un refus qui porte sur les coordonnées, et garde le formulaire', async () => {
@@ -558,7 +574,7 @@ describe('Vos coordonnées', () => {
     fireEvent.click(bouton(/^Commander/))
     fireEvent.click(bouton(/^Continuer/))
     fireEvent.click(bouton(/^Commander/))
-    await screen.findByText('Votre commande est enregistrée.')
+    await screen.findByText('On vous dépose votre commande vendredi 8 janvier.')
 
     await relecture.arriver(AUTRE_VENTE)
 
@@ -592,7 +608,7 @@ describe('Vos coordonnées', () => {
     expect((await screen.findByRole('alert')).textContent).toMatch(/pas partie/)
     fireEvent.click(bouton(/^Renvoyer la commande/))
 
-    await screen.findByText('Votre commande est enregistrée.')
+    await screen.findByText('On vous dépose votre commande vendredi 8 janvier.')
     expect(corps(appels, 2).cleEnvoi).toBe(corps(appels, 1).cleEnvoi)
   })
 
