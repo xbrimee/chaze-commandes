@@ -45,6 +45,14 @@ export function PageVente() {
     setEssai((n) => n + 1)
   }
 
+  /** Relit la vente sans quitter la page : les choix du client sont gardés. */
+  function actualiser() {
+    void lireVente().then((resultat) => {
+      // Sans réseau, la vente affichée reste : le message du refus suffit.
+      if (resultat.etat !== 'erreur') setLecture(resultat)
+    })
+  }
+
   if (!lecture) {
     return (
       <Cadre occupe>
@@ -79,7 +87,8 @@ export function PageVente() {
       </Cadre>
     )
   }
-  return <FicheVente vente={lecture.vente} />
+  // Une autre vente repart de zéro : ses formules ne sont plus les mêmes.
+  return <FicheVente key={lecture.vente.dateVente} vente={lecture.vente} actualiser={actualiser} />
 }
 
 /** La photo du plat en fond, le logo en haut, et le contenu de la page. */
@@ -100,11 +109,14 @@ function Cadre({ children, occupe = false }: { children: ReactNode; occupe?: boo
 
 type Etape = 'plat' | 'ou' | 'qui' | 'merci'
 
-function FicheVente({ vente }: { vente: Vente }) {
+// Ces refus portent sur la vente ou les parts : le client y revient pour changer ses choix (R04, R07).
+const REFUS_DE_LA_VENTE = new Set(['AUCUNE_VENTE', 'COMMANDES_FERMEES', 'PARTS_INSUFFISANTES', 'FORMULE_INCONNUE'])
+
+function FicheVente({ vente, actualiser }: { vente: Vente; actualiser: () => void }) {
   const fin = limite(vente.dateLimite)
   const [etape, setEtape] = useState<Etape>('plat')
   const [choix, setChoix] = useState<Choix>({})
-  const [sansPart, setSansPart] = useState(false)
+  const [alerte, setAlerte] = useState<string | null>(null)
   const [remise, setRemise] = useState<Remise>('maroe')
   const [lieu, setLieu] = useState('')
   const [coordonnees, setCoordonnees] = useState<Coordonnees>({ nom: '', telephone: '' })
@@ -130,12 +142,17 @@ function FicheVente({ vente }: { vente: Vente }) {
 
   function modifier(formuleId: number, ecart: 1 | -1) {
     setChoix((avant) => changer(avant, formuleId, ecart, vente.partsRestantes))
-    setSansPart(false)
+    setAlerte(null)
   }
 
   function commander() {
     if (parts === 0) {
-      setSansPart(true)
+      setAlerte('Choisissez au moins une part.')
+      return
+    }
+    // Le stock a pu baisser depuis le choix, après un refus du serveur.
+    if (parts > vente.partsRestantes) {
+      setAlerte(`${partsRestantes(vente.partsRestantes)} : retirez des parts pour continuer.`)
       return
     }
     aller('ou')
@@ -185,6 +202,11 @@ function FicheVente({ vente }: { vente: Vente }) {
           setCoordonnees={setCoordonnees}
           cle={cle}
           retour={() => aller('ou')}
+          refusee={(message) => {
+            setAlerte(message)
+            aller('plat')
+            actualiser()
+          }}
           enregistree={(enregistree) => {
             setCommande(enregistree)
             aller('merci')
@@ -260,9 +282,9 @@ function FicheVente({ vente }: { vente: Vente }) {
                 <span>{prix(total(choix, vente.formules, 'maroe', vente.livraison))}</span>
               )}
             </button>
-            {sansPart && (
+            {alerte && (
               <p role="alert" className="alerte">
-                Choisissez au moins une part.
+                {alerte}
               </p>
             )}
             <p className="petit note">
@@ -407,12 +429,14 @@ type ProprietesCoordonnees = {
   setCoordonnees: (coordonnees: Coordonnees) => void
   cle: RefObject<Cle | null>
   retour: () => void
+  /** Un refus sur la vente ou les parts, montré à l'écran des parts. */
+  refusee: (message: string) => void
   enregistree: (commande: CommandeEnregistree) => void
 }
 
 /** R13 : le nom et le téléphone, puis l'envoi de la commande (R17). */
 function PanneauCoordonnees(proprietes: ProprietesCoordonnees) {
-  const { vente, choix, remise, lieu, coordonnees, setCoordonnees, cle, retour, enregistree } = proprietes
+  const { vente, choix, remise, lieu, coordonnees, setCoordonnees, cle, retour, refusee, enregistree } = proprietes
   const [erreurs, setErreurs] = useState<ErreursCoordonnees>({})
   const [probleme, setProbleme] = useState<string | null>(null)
   const [envoi, setEnvoi] = useState(false)
@@ -451,6 +475,10 @@ function PanneauCoordonnees(proprietes: ProprietesCoordonnees) {
     setEnvoi(false)
     if (resultat.etat === 'enregistree') {
       enregistree(resultat.commande)
+      return
+    }
+    if (resultat.etat === 'refusee' && REFUS_DE_LA_VENTE.has(resultat.code)) {
+      refusee(resultat.message)
       return
     }
     // Un refus n'a rien enregistré : la commande redevient modifiable.
