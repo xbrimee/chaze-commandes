@@ -11,6 +11,8 @@ export type ErreurApi = {
 /** Les refus absents de cette liste viennent d'une demande à corriger : 400. */
 const STATUTS: Record<string, 404 | 409> = {
   AUCUNE_VENTE: 404,
+  ANNULATION_FERMEE: 409,
+  ANNULATION_IMPOSSIBLE: 409,
   COMMANDES_FERMEES: 409,
   PARTS_INSUFFISANTES: 409,
 }
