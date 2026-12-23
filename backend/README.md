@@ -38,7 +38,8 @@ Les tests de `simultane.test.ts` demandent un PostgreSQL complet, dont l'adresse
 |---|---|
 | `GET /api/sante` | `{ "statut": "ok" }` si l'API fonctionne |
 | `GET /api/vente` | la vente ouverte, ou un 404 `AUCUNE_VENTE` |
-| `POST /api/commandes` | 201 avec les lignes, les frais de livraison et le total, ou un refus |
+| `POST /api/commandes` | 201 avec le jeton du lien, les lignes, les frais de livraison et le total, ou un refus |
+| `GET /api/commandes/:jeton` | la commande de ce lien, sans les données du client, ou un 404 `COMMANDE_INCONNUE` |
 
 Exemple de réponse de `GET /api/vente` :
 
@@ -71,10 +72,11 @@ Exemple de demande pour `POST /api/commandes` :
 }
 ```
 
-Réponse : 2 parts livrées, la livraison n'est pas encore offerte.
+Réponse : 2 parts livrées, la livraison n'est pas encore offerte. Le jeton sert au lien que le client garde pour revoir sa commande (D13).
 
 ```json
 {
+  "jeton": "9b2e6f1c-7d4a-4e8b-a3c5-1f0d2e3b4c5a",
   "lignes": [{ "formuleId": 1, "quantite": 2, "prixUnitaireXpf": 1000 }],
   "fraisLivraisonXpf": 100,
   "totalXpf": 2100
@@ -86,5 +88,19 @@ Réponse : 2 parts livrées, la livraison n'est pas encore offerte.
 | demande à corriger | 400 | `DEMANDE_INVALIDE`, `LIEU_MANQUANT`, `COMMANDE_VIDE`, `QUANTITE_INVALIDE`, `FORMULE_INCONNUE`, `FORMULE_EN_DOUBLE` |
 | aucune vente ouverte | 404 | `AUCUNE_VENTE` |
 | limite passée, ou pas assez de parts | 409 | `COMMANDES_FERMEES`, `PARTS_INSUFFISANTES` |
+
+Exemple de réponse de `GET /api/commandes/9b2e6f1c-7d4a-4e8b-a3c5-1f0d2e3b4c5a`. Elle ne contient ni le nom, ni le téléphone, ni l'endroit de dépose (R14), et garde les prix et les frais de la commande (R18). `etat` vaut `enregistree`, `prete`, `remise` ou `annulee`.
+
+```json
+{
+  "jeton": "9b2e6f1c-7d4a-4e8b-a3c5-1f0d2e3b4c5a",
+  "etat": "enregistree",
+  "remise": "fare",
+  "lignes": [{ "formuleId": 1, "nom": "avec riz", "quantite": 2, "prixUnitaireXpf": 1000 }],
+  "fraisLivraisonXpf": 100,
+  "totalXpf": 2100,
+  "vente": { "plat": "Porc au caramel", "dateVente": "2027-01-08", "dateLimite": "2027-01-07T06:00:00.000Z" }
+}
+```
 
 Une erreur a toujours la forme `{ "code": "...", "message": "..." }`.
