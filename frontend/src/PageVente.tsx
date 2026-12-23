@@ -154,7 +154,7 @@ function FicheVente({ vente }: { vente: Vente }) {
         </div>
         <section className="carte" aria-labelledby="recu">
           <h2 id="recu">{majuscule(jourDeVente(vente.dateVente))}</h2>
-          <ul className="recu">
+          <ul className="recu" role="list">
             <li>{resume(servies, vente.formules)}</li>
             <li>{remise === 'maroe' ? NOMS_REMISE.maroe : `${NOMS_REMISE[remise]} : ${lieu.trim()}`}</li>
           </ul>
@@ -233,7 +233,7 @@ function FicheVente({ vente }: { vente: Vente }) {
           <p className="petit">{livraison(vente.livraison)}</p>
         </div>
 
-        <ul className="formules">
+        <ul className="formules" role="list">
           {vente.formules.map((formule) => (
             <li key={formule.id}>
               <p>
