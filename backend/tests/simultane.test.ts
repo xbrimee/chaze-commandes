@@ -93,7 +93,13 @@ describe.skipIf(!adresse && !process.env.CI)('Des commandes au même instant', (
 
     const resultats = await commanderEnsemble(5, () => cleEnvoi)
 
+    // Les 5 envois reçoivent la même confirmation, avec le même jeton.
+    const jetons = resultats.map((resultat) =>
+      resultat.status === 'fulfilled' ? resultat.value.jeton : null,
+    )
+    expect(new Set(jetons).size).toBe(1)
     const confirmation = {
+      jeton: jetons[0],
       lignes: [{ formuleId: 1, quantite: 1, prixUnitaireXpf: 1000 }],
       fraisLivraisonXpf: 0,
       totalXpf: 1000,
