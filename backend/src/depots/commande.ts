@@ -130,8 +130,8 @@ export type CommandeAAnnuler = {
 }
 
 /**
- * À appeler dans une transaction : la commande reste verrouillée jusqu'à la
- * fin. Une autre annulation de la même commande attend donc son tour.
+ * À appeler dans une transaction : la commande et sa vente restent verrouillées
+ * jusqu'à la fin. Une autre annulation, ou une fermeture de la vente, attend.
  */
 export async function verrouillerCommande(
   connexion: Connexion,
@@ -142,7 +142,7 @@ export async function verrouillerCommande(
             v.date_limite AS "dateLimite"
      FROM commande c JOIN vente v ON v.id = c.vente_id
      WHERE c.jeton = $1
-     FOR UPDATE OF c`,
+     FOR UPDATE OF c, v`,
     [jeton],
   )
   return rows[0] ?? null
