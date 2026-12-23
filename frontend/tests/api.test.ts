@@ -12,6 +12,7 @@ const DEMANDE: Demande = {
 }
 
 const ENREGISTREE = {
+  jeton: '9b2e6f1c-7d4a-4e8b-a3c5-1f0d2e3b4c5a',
   lignes: [{ formuleId: 1, quantite: 2, prixUnitaireXpf: 1000 }],
   fraisLivraisonXpf: 100,
   totalXpf: 2100,
@@ -46,7 +47,7 @@ describe('L’envoi de la commande', () => {
     expect(JSON.parse(options?.body as string)).toEqual(DEMANDE)
   })
 
-  it('R09 : renvoie la commande telle que le serveur l’a calculée', async () => {
+  it('R09 : renvoie la commande telle que le serveur l’a calculée, avec le jeton de son lien', async () => {
     repondre(json(ENREGISTREE, 201))
 
     expect(await envoyerCommande(DEMANDE)).toEqual({ etat: 'enregistree', commande: ENREGISTREE })
@@ -105,6 +106,10 @@ describe('L’envoi de la commande', () => {
     expect(await envoyerCommande(DEMANDE)).toEqual({ etat: 'erreur' })
 
     repondre(json({ totalXpf: 'beaucoup' }, 201))
+    expect(await envoyerCommande(DEMANDE)).toEqual({ etat: 'erreur' })
+
+    // Le jeton finit dans l'adresse du lien : il doit avoir la forme attendue.
+    repondre(json({ ...ENREGISTREE, jeton: '../vente' }, 201))
     expect(await envoyerCommande(DEMANDE)).toEqual({ etat: 'erreur' })
   })
 })

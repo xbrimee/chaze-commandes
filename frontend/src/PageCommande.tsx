@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { lireCommande, type CommandeVue, type LectureCommande } from './api.ts'
 import { Cadre } from './Cadre.tsx'
-import { prix } from './format.ts'
+import { aPayer, prix } from './format.ts'
 import { NOMS_REMISE } from './panier.ts'
 import { Recu } from './Recu.tsx'
 
@@ -21,7 +21,7 @@ function remiseDe({ remise, fraisLivraisonXpf }: CommandeVue) {
 /** Le client paie au retrait ou à la livraison : une commande remise ou annulée n'est plus à payer. */
 function libelleTotal({ etat, remise }: CommandeVue) {
   if (etat === 'remise' || etat === 'annulee') return 'Total'
-  return remise === 'maroe' ? 'À payer sur place' : 'À payer à la livraison'
+  return aPayer(remise)
 }
 
 /** La page du lien que le client garde : sa commande, sans ses données personnelles (R14). */

@@ -12,7 +12,7 @@ import {
   type Demande,
   type ErreursCoordonnees,
 } from './commande.ts'
-import { jourDeVente, limite, livraison, majuscule, partsRestantes, prix } from './format.ts'
+import { aPayer, jourDeVente, limite, livraison, majuscule, partsRestantes, prix, rendezVous } from './format.ts'
 import {
   changer,
   fraisDeLivraison,
@@ -24,6 +24,7 @@ import {
   type Choix,
   type Remise,
 } from './panier.ts'
+import { LienCommande } from './LienCommande.tsx'
 import { Recu } from './Recu.tsx'
 import type { Formule, Vente } from './vente.ts'
 
@@ -163,15 +164,17 @@ function FicheVente({ vente, actualiser }: { vente: Vente; actualiser: () => voi
           <h1 key="merci" ref={titre} tabIndex={-1} className="titre">
             Merci, {prenom}.
           </h1>
-          <p>Votre commande est enregistrée.</p>
+          <p>{rendezVous(remise, vente.dateVente)}</p>
         </div>
         <Recu
           dateVente={vente.dateVente}
           parts={resume(servies, vente.formules)}
           remise={remise === 'maroe' ? NOMS_REMISE.maroe : `${NOMS_REMISE[remise]} : ${lieu.trim()}`}
-          libelleTotal="Total"
+          libelleTotal={aPayer(remise)}
           totalXpf={commande.totalXpf}
-        />
+        >
+          <LienCommande jeton={commande.jeton} />
+        </Recu>
       </Cadre>
     )
   }
@@ -201,6 +204,8 @@ function FicheVente({ vente, actualiser }: { vente: Vente; actualiser: () => voi
           }}
           enregistree={(commande, venteEnvoyee) => {
             setRecu({ commande, vente: venteEnvoyee })
+            // Recharger la page montre alors la commande, et non un formulaire vide à renvoyer.
+            history.replaceState(null, '', `/commande/${commande.jeton}`)
             aller('merci')
           }}
         />

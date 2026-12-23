@@ -22,6 +22,7 @@ Le site a deux pages : la vente, à toute adresse, et la commande d'un client, �
 | `src/PageVente.tsx` | la page de la vente et ses états : chargement, vente, aucune vente, erreur |
 | `src/PageCommande.tsx` | la page du lien d'une commande : chargement, commande, lien inconnu, erreur |
 | `src/Cadre.tsx`, `src/Recu.tsx` | le cadre commun aux deux pages, et le reçu d'une commande |
+| `src/LienCommande.tsx` | le lien à garder, donné à la confirmation, et le bouton pour le copier |
 | `src/api.ts` | les appels à l'API |
 | `src/format.ts` | les prix, les dates en heure de Tahiti, les parts et la livraison, en toutes lettres |
 | `src/vente.ts` | la forme de la vente renvoyée par l'API |
