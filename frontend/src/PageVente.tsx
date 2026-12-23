@@ -15,6 +15,7 @@ import {
   changer,
   fraisDeLivraison,
   nombreDeParts,
+  proposes,
   resume,
   total,
   type Choix,
@@ -28,6 +29,7 @@ export function PageVente() {
   // null tant que la réponse n'est pas arrivée.
   const [lecture, setLecture] = useState<Lecture | null>(null)
   const [essai, setEssai] = useState(0)
+  const relecture = useRef(0)
 
   useEffect(() => {
     // Une réponse arrivée après le départ de la page est ignorée.
@@ -47,9 +49,11 @@ export function PageVente() {
 
   /** Relit la vente sans quitter la page : les choix du client sont gardés. */
   function actualiser() {
+    const numero = ++relecture.current
     void lireVente().then((resultat) => {
-      // Sans réseau, la vente affichée reste : le message du refus suffit.
-      if (resultat.etat !== 'erreur') setLecture(resultat)
+      // Seule la dernière relecture compte, et seule une vente remplace celle affichée :
+      // la fiche reste à l'écran, avec son message, et un envoi en cours garde sa clé (R17).
+      if (numero === relecture.current && resultat.etat === 'vente') setLecture(resultat)
     })
   }
 
@@ -87,8 +91,7 @@ export function PageVente() {
       </Cadre>
     )
   }
-  // Une autre vente repart de zéro : ses formules ne sont plus les mêmes.
-  return <FicheVente key={lecture.vente.dateVente} vente={lecture.vente} actualiser={actualiser} />
+  return <FicheVente vente={lecture.vente} actualiser={actualiser} />
 }
 
 /** La photo du plat en fond, le logo en haut, et le contenu de la page. */
@@ -115,7 +118,8 @@ const REFUS_DE_LA_VENTE = new Set(['AUCUNE_VENTE', 'COMMANDES_FERMEES', 'PARTS_I
 function FicheVente({ vente, actualiser }: { vente: Vente; actualiser: () => void }) {
   const fin = limite(vente.dateLimite)
   const [etape, setEtape] = useState<Etape>('plat')
-  const [choix, setChoix] = useState<Choix>({})
+  const [tousLesChoix, setChoix] = useState<Choix>({})
+  const choix = proposes(tousLesChoix, vente.formules)
   const [alerte, setAlerte] = useState<string | null>(null)
   const [remise, setRemise] = useState<Remise>('maroe')
   const [lieu, setLieu] = useState('')
@@ -141,7 +145,7 @@ function FicheVente({ vente, actualiser }: { vente: Vente; actualiser: () => voi
   }
 
   function modifier(formuleId: number, ecart: 1 | -1) {
-    setChoix((avant) => changer(avant, formuleId, ecart, vente.partsRestantes))
+    setChoix((avant) => changer(proposes(avant, vente.formules), formuleId, ecart, vente.partsRestantes))
     setAlerte(null)
   }
 
@@ -288,7 +292,7 @@ function FicheVente({ vente, actualiser }: { vente: Vente; actualiser: () => voi
               </p>
             )}
             <p className="petit note">
-              <span>{partsRestantes(vente.partsRestantes)}</span>.{' '}
+              <span role="status">{partsRestantes(vente.partsRestantes)}</span>.{' '}
               <span>Commandes jusqu’au {fin}.</span>
             </p>
           </>
