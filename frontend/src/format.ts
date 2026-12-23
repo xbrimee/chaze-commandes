@@ -1,3 +1,4 @@
+import type { Remise } from './panier.ts'
 import type { Livraison } from './vente.ts'
 
 // Une espace insécable garde « 1 000 F » ou « 20 h » sur une seule ligne.
@@ -39,6 +40,17 @@ export function limite(iso: string) {
   const min = parts.find(({ type }) => type === 'minute')?.value ?? '00'
   const horaire = min === '00' ? `${h}${_}h` : `${h}${_}h${_}${min}`
   return `${jour(TAHITI).format(date)}, ${horaire}`
+}
+
+/** R11 : où et quand le client retrouve sa commande. La vente n'a pas d'heure de retrait. */
+export function rendezVous(remise: Remise, dateVente: string) {
+  const jour = jourDeVente(dateVente)
+  return remise === 'maroe' ? `On vous attend à Maroe ${jour}.` : `On vous dépose votre commande ${jour}.`
+}
+
+/** R11 : le client paie au retrait ou à la livraison. */
+export function aPayer(remise: Remise) {
+  return remise === 'maroe' ? 'À payer sur place' : 'À payer à la livraison'
 }
 
 /** 1 donne « 1 part », 3 donne « 3 parts ». */

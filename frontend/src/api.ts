@@ -19,8 +19,9 @@ export async function lireVente(): Promise<Lecture> {
   }
 }
 
-/** La commande enregistrée, telle que le serveur l'a calculée (R09). */
+/** La commande enregistrée, telle que le serveur l'a calculée (R09), avec le jeton de son lien (D13). */
 export type CommandeEnregistree = {
+  jeton: string
   lignes: { formuleId: number; quantite: number; prixUnitaireXpf: number }[]
   fraisLivraisonXpf: number
   totalXpf: number
@@ -139,6 +140,9 @@ function estVente(corps: unknown): corps is Vente {
 function estCommande(corps: unknown): corps is CommandeEnregistree {
   return (
     estObjet(corps) &&
+    // Le jeton finit dans l'adresse du lien : il doit avoir la forme d'un UUID.
+    typeof corps.jeton === 'string' &&
+    UUID.test(corps.jeton) &&
     estEntier(corps.fraisLivraisonXpf) &&
     estEntier(corps.totalXpf) &&
     Array.isArray(corps.lignes) &&
