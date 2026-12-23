@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { lireCommande, type CommandeVue, type LectureCommande } from './api.ts'
 import { Cadre } from './Cadre.tsx'
 import { prix } from './format.ts'
@@ -29,6 +29,8 @@ export function PageCommande({ jeton }: { jeton: string }) {
   // null tant que la réponse n'est pas arrivée.
   const [lecture, setLecture] = useState<LectureCommande | null>(null)
   const [essai, setEssai] = useState(0)
+  const titre = useRef<HTMLHeadingElement>(null)
+  const aAnnoncer = useRef(false)
 
   useEffect(() => {
     // Une réponse arrivée après le départ de la page est ignorée.
@@ -41,7 +43,16 @@ export function PageCommande({ jeton }: { jeton: string }) {
     }
   }, [jeton, essai])
 
+  // Après « Réessayer », le titre du résultat reçoit le focus : un lecteur d'écran
+  // l'annonce. Au premier chargement, le focus ne bouge pas.
+  useEffect(() => {
+    if (!lecture || !aAnnoncer.current) return
+    aAnnoncer.current = false
+    titre.current?.focus()
+  }, [lecture])
+
   function reessayer() {
+    aAnnoncer.current = true
     setLecture(null)
     setEssai((n) => n + 1)
   }
@@ -61,7 +72,7 @@ export function PageCommande({ jeton }: { jeton: string }) {
     return (
       <Cadre>
         <div className="texte">
-          <h1 className="titre">Commande introuvable</h1>
+          <h1 ref={titre} tabIndex={-1} className="titre">Commande introuvable</h1>
           <p>Vérifiez le lien : il est peut-être incomplet.</p>
         </div>
       </Cadre>
@@ -71,7 +82,7 @@ export function PageCommande({ jeton }: { jeton: string }) {
     return (
       <Cadre>
         <div className="texte">
-          <h1 className="titre">La commande n’a pas pu être chargée</h1>
+          <h1 ref={titre} tabIndex={-1} className="titre">La commande n’a pas pu être chargée</h1>
           <p>Vérifiez votre connexion, puis réessayez.</p>
           <button type="button" className="bouton" onClick={reessayer}>
             Réessayer
@@ -85,7 +96,7 @@ export function PageCommande({ jeton }: { jeton: string }) {
   return (
     <Cadre>
       <div className="texte avec-panneau">
-        <h1 className="titre">{commande.vente.plat}</h1>
+        <h1 ref={titre} tabIndex={-1} className="titre">{commande.vente.plat}</h1>
         <p>{ETATS[commande.etat]}</p>
       </div>
       <Recu
