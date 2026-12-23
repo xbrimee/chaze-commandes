@@ -298,7 +298,8 @@ function FicheVente({ vente, actualiser }: { vente: Vente; actualiser: () => voi
                 : `Les commandes sont fermées depuis le ${fin}.`}
             </p>
             <p className="petit note">
-              Déjà commandé ? Votre commande reste prévue pour {jourDeVente(vente.dateVente)}.
+              {/* La vente peut rester affichée après son jour : la phrase ne dit rien de l'état de la commande. */}
+              Déjà commandé ? Vente du {jourDeVente(vente.dateVente)} : votre lien donne l’état de votre commande.
             </p>
             <p className="petit note">
               Une question ? Appelez Chaze au <a href={TELEPHONE_CHAZE.lien}>{TELEPHONE_CHAZE.texte}</a>.
