@@ -45,6 +45,8 @@ function envoyer(valeurs: Record<string, unknown> = {}, heure?: string) {
   return envoyerTexte(JSON.stringify(demande), heure)
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+
 async function lireCommandes() {
   const { rows } = await base.query(
     'SELECT nom_client, telephone, remise, lieu_depose, total_xpf FROM commande',
@@ -67,6 +69,7 @@ describe('POST /api/commandes', () => {
 
     expect(reponse.status).toBe(201)
     expect(await reponse.json()).toEqual({
+      jeton: expect.stringMatching(UUID),
       lignes: [{ formuleId: 1, quantite: 2, prixUnitaireXpf: 1000 }],
       fraisLivraisonXpf: 100,
       totalXpf: 2100,
@@ -169,4 +172,89 @@ describe('POST /api/commandes', () => {
     expect(journal).toHaveBeenCalledOnce()
     expect(inspect(journal.mock.calls, { depth: null })).not.toMatch(/Client Exemple|87000000/)
   })
+})
+
+describe('GET /api/commandes/:jeton', () => {
+  const revoir = (jeton: string) => creerApp({ base }).request(`/api/commandes/${jeton}`)
+
+  async function commander(valeurs: Record<string, unknown> = {}) {
+    const { jeton } = (await (await envoyer(valeurs)).json()) as { jeton: string }
+    return jeton
+  }
+
+  it('R14 : montre la commande sans le nom, le téléphone ni l’endroit de dépose', async () => {
+    await creerVente(base)
+    const cleEnvoi = randomUUID()
+    const jeton = await commander({
+      cleEnvoi,
+      remise: 'fare',
+      lieuDepose: 'Devant le magasin',
+    })
+
+    const reponse = await revoir(jeton)
+
+    expect(reponse.status).toBe(200)
+    // L'état changera, avec l'annulation : le navigateur ne garde pas une ancienne réponse.
+    expect(reponse.headers.get('Cache-Control')).toBe('no-store')
+    const texte = await reponse.text()
+    expect(JSON.parse(texte)).toEqual({
+      jeton,
+      etat: 'enregistree',
+      remise: 'fare',
+      lignes: [{ formuleId: 1, nom: 'avec riz', quantite: 2, prixUnitaireXpf: 1000 }],
+      fraisLivraisonXpf: 100,
+      totalXpf: 2100,
+      vente: {
+        plat: 'Porc au caramel',
+        dateVente: '2027-01-08',
+        dateLimite: '2027-01-07T06:00:00.000Z',
+      },
+    })
+    expect(texte).not.toMatch(/Client Exemple|87000000|Devant le magasin/)
+    // Le lien ne vient pas de la clé : c'est le navigateur qui la choisit.
+    expect(jeton).not.toBe(cleEnvoi)
+  })
+
+  it('R17 : un jeton par commande, et le même pour un envoi reçu deux fois', async () => {
+    await creerVente(base)
+    const cleEnvoi = randomUUID()
+
+    const premier = await commander({ cleEnvoi })
+    const renvoi = await commander({ cleEnvoi })
+    const autre = await commander()
+
+    expect(renvoi).toBe(premier)
+    expect(autre).not.toBe(premier)
+  })
+
+  it('R18 : garde les prix et les frais, même la vente changée et fermée', async () => {
+    await creerVente(base)
+    const jeton = await commander({ remise: 'parea', lieuDepose: 'Devant la mairie' })
+    await base.exec(`UPDATE formule SET prix_xpf = 1500;
+      UPDATE vente SET frais_livraison_xpf = 300, etat = 'fermee'`)
+
+    const commande = await (await revoir(jeton)).json()
+
+    expect(commande).toMatchObject({
+      lignes: [{ prixUnitaireXpf: 1000 }],
+      fraisLivraisonXpf: 100,
+      totalXpf: 2100,
+    })
+  })
+
+  it.each([randomUUID(), 'abc', encodeURIComponent("' OR 1=1 --")])(
+    'répond 404 au jeton inconnu ou mal formé « %s »',
+    async (jeton) => {
+      await creerVente(base)
+      await commander()
+
+      const reponse = await revoir(jeton)
+
+      expect(reponse.status).toBe(404)
+      expect(await reponse.json()).toEqual({
+        code: 'COMMANDE_INCONNUE',
+        message: "Cette commande n'existe pas. Vérifiez le lien.",
+      })
+    },
+  )
 })
