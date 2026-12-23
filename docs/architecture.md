@@ -73,8 +73,8 @@ stateDiagram-v2
   [*] --> enregistree : parts réservées
   enregistree --> prete : plat préparé
   prete --> remise : client servi et payé
-  enregistree --> annulee : parts rendues
-  prete --> annulee : parts rendues
+  enregistree --> annulee : annulée par le client avant la limite, parts rendues
+  prete --> annulee : annulée par Chaze, parts rendues
   remise --> [*]
   annulee --> [*]
 ```

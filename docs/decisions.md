@@ -74,6 +74,12 @@ Accepté : le port est le même pour toutes les copies du projet sur un ordinate
 
 ## D13 : un jeton pour le lien de la commande
 
-Après l'envoi, le client reçoit un lien à garder pour revoir sa commande, et bientôt l'annuler (R19). Ce lien contient un jeton que la base tire au hasard pour chaque commande (`gen_random_uuid()`, 122 bits aléatoires) : il ne se devine pas, et il ne change pas si le même envoi arrive deux fois (R17). Avoir le lien suffit pour voir la commande. La page ne montre donc ni le nom, ni le téléphone, ni l'endroit de dépose (R14).
+Après l'envoi, le client reçoit un lien à garder pour revoir sa commande, et l'annuler (R19, D14). Ce lien contient un jeton que la base tire au hasard pour chaque commande (`gen_random_uuid()`, 122 bits aléatoires) : il ne se devine pas, et il ne change pas si le même envoi arrive deux fois (R17). Avoir le lien suffit pour voir la commande. La page ne montre donc ni le nom, ni le téléphone, ni l'endroit de dépose (R14).
 
 Écarté : reprendre la clé d'envoi (D10). C'est le navigateur qui la choisit, et elle sert seulement à reconnaître un envoi reçu deux fois. Écarté aussi : le numéro de la commande, qui se devine et révèle combien de commandes ont été passées.
+
+## D14 : le lien suffit pour annuler, et annuler deux fois ne change rien
+
+Le client annule sa commande depuis son lien, jusqu'à la date limite (R19). Le jeton suffit : il ne se devine pas (D13). Les parts rendues reviennent à la vente, qui rouvre si elle était complète. L'annulation verrouille la commande : une deuxième annulation, au même instant ou après une coupure, la trouve déjà annulée et reçoit la même réponse, sans rendre les parts une deuxième fois (R12). Un renvoi après la limite retrouve donc aussi l'annulation.
+
+Accepté : quelqu'un à qui le client a transmis son lien peut annuler à sa place. Écarté : redemander le téléphone avant d'annuler. Une étape de plus pour chaque client, contre un risque faible, que le client choisit en partageant son lien.

@@ -54,3 +54,17 @@ export async function reserverParts(
   )
   return rows.length === 1
 }
+
+/**
+ * Rend à la vente les parts d'une commande annulée (R12). La base refuse de
+ * dépasser le nombre de parts de la vente (R08).
+ */
+export async function rendreParts(connexion: Connexion, venteId: number, commandeId: number) {
+  await connexion.query(
+    `UPDATE vente
+     SET parts_restantes = parts_restantes
+       + (SELECT coalesce(sum(quantite), 0) FROM ligne WHERE commande_id = $2)
+     WHERE id = $1`,
+    [venteId, commandeId],
+  )
+}
