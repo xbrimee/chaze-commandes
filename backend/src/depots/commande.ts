@@ -13,15 +13,21 @@ export type Commande = {
   lignes: { formuleId: number; quantite: number; prixUnitaireXpf: number }[]
 }
 
-/** Les lignes, les frais et le total de la commande créée par cet envoi, ou null (R17). */
+/** La réponse à un envoi : le jeton du lien à garder (D13), les lignes, les frais, le total. */
+export type Confirmation = { jeton: string } & Pick<
+  Commande,
+  'lignes' | 'fraisLivraisonXpf' | 'totalXpf'
+>
+
+/** La confirmation de la commande créée par cet envoi, ou null (R17). */
 export async function trouverCommande(
   connexion: Connexion,
   cleEnvoi: string,
-): Promise<Pick<Commande, 'lignes' | 'fraisLivraisonXpf' | 'totalXpf'> | null> {
+): Promise<Confirmation | null> {
   const { rows } = await connexion.query<
-    Pick<Commande, 'fraisLivraisonXpf' | 'totalXpf'> & { id: number }
+    Pick<Commande, 'fraisLivraisonXpf' | 'totalXpf'> & { id: number; jeton: string }
   >(
-    `SELECT id, frais_livraison_xpf AS "fraisLivraisonXpf", total_xpf AS "totalXpf"
+    `SELECT id, jeton, frais_livraison_xpf AS "fraisLivraisonXpf", total_xpf AS "totalXpf"
      FROM commande WHERE cle_envoi = $1`,
     [cleEnvoi],
   )
@@ -33,7 +39,48 @@ export async function trouverCommande(
      FROM ligne WHERE commande_id = $1 ORDER BY formule_id`,
     [commande.id],
   )
-  return { lignes, fraisLivraisonXpf: commande.fraisLivraisonXpf, totalXpf: commande.totalXpf }
+  const { jeton, fraisLivraisonXpf, totalXpf } = commande
+  return { jeton, lignes, fraisLivraisonXpf, totalXpf }
+}
+
+/** Une commande vue par le lien du client : ni nom, ni téléphone, ni endroit de dépose (R14). */
+export type CommandeVue = {
+  jeton: string
+  etat: 'enregistree' | 'prete' | 'remise' | 'annulee'
+  remise: Commande['remise']
+  lignes: (Commande['lignes'][number] & { nom: string })[]
+  fraisLivraisonXpf: number
+  totalXpf: number
+  vente: { plat: string; dateVente: string; dateLimite: Date }
+}
+
+/** La commande de ce jeton, ou null. Les prix et les frais sont ceux de la commande (R18). */
+export async function lireCommande(
+  connexion: Connexion,
+  jeton: string,
+): Promise<CommandeVue | null> {
+  // Les colonnes sont choisies une à une : les données du client restent en base (R14).
+  const { rows } = await connexion.query<
+    Omit<CommandeVue, 'lignes' | 'vente'> & CommandeVue['vente'] & { id: number }
+  >(
+    `SELECT c.id, c.jeton, c.etat, c.remise, c.frais_livraison_xpf AS "fraisLivraisonXpf",
+            c.total_xpf AS "totalXpf", v.plat, v.date_vente::text AS "dateVente",
+            v.date_limite AS "dateLimite"
+     FROM commande c JOIN vente v ON v.id = c.vente_id
+     WHERE c.jeton = $1`,
+    [jeton],
+  )
+  if (!rows[0]) return null
+  const { id, plat, dateVente, dateLimite, ...commande } = rows[0]
+
+  const { rows: lignes } = await connexion.query<CommandeVue['lignes'][number]>(
+    `SELECT l.formule_id AS "formuleId", f.nom, l.quantite,
+            l.prix_unitaire_xpf AS "prixUnitaireXpf"
+     FROM ligne l JOIN formule f ON f.id = l.formule_id
+     WHERE l.commande_id = $1 ORDER BY l.formule_id`,
+    [id],
+  )
+  return { ...commande, lignes, vente: { plat, dateVente, dateLimite } }
 }
 
 /**

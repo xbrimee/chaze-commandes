@@ -71,3 +71,9 @@ La base de développement (PGlite, dans `donnees/`) n'accepte qu'un programme à
 Accepté : le port est le même pour toutes les copies du projet sur un ordinateur, et un autre logiciel pourrait le prendre. Deux copies ne peuvent donc pas tourner en même temps, et l'API ne peut pas écouter sur 39217. Pour un seul développeur avec une seule copie, la simplicité l'emporte ; le message de refus donne le port en cause.
 
 Écarté : demander à l'API si elle répond. Elle peut tourner sur un autre port, être en train de démarrer ou ne pas répondre à temps. Écarté aussi : un fichier verrou avec le numéro du programme. Un programme coupé le laisse derrière lui, et le reprendre sans que deux programmes y arrivent en même temps demande un enchaînement fragile.
+
+## D13 : un jeton pour le lien de la commande
+
+Après l'envoi, le client reçoit un lien à garder pour revoir sa commande, et bientôt l'annuler (R19). Ce lien contient un jeton que la base tire au hasard pour chaque commande (`gen_random_uuid()`, 122 bits aléatoires) : il ne se devine pas, et il ne change pas si le même envoi arrive deux fois (R17). Avoir le lien suffit pour voir la commande. La page ne montre donc ni le nom, ni le téléphone, ni l'endroit de dépose (R14).
+
+Écarté : reprendre la clé d'envoi (D10). C'est le navigateur qui la choisit, et elle sert seulement à reconnaître un envoi reçu deux fois. Écarté aussi : le numéro de la commande, qui se devine et révèle combien de commandes ont été passées.
