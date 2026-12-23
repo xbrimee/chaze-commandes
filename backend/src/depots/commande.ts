@@ -119,3 +119,35 @@ export async function ajouterCommande(connexion: Connexion, commande: Commande) 
   }
   return true
 }
+
+/** Ce qu'il faut savoir d'une commande et de sa vente pour l'annuler (R12, R19). */
+export type CommandeAAnnuler = {
+  id: number
+  etat: CommandeVue['etat']
+  venteId: number
+  etatVente: string
+  dateLimite: Date
+}
+
+/**
+ * À appeler dans une transaction : la commande reste verrouillée jusqu'à la
+ * fin. Une autre annulation de la même commande attend donc son tour.
+ */
+export async function verrouillerCommande(
+  connexion: Connexion,
+  jeton: string,
+): Promise<CommandeAAnnuler | null> {
+  const { rows } = await connexion.query<CommandeAAnnuler>(
+    `SELECT c.id, c.etat, c.vente_id AS "venteId", v.etat AS "etatVente",
+            v.date_limite AS "dateLimite"
+     FROM commande c JOIN vente v ON v.id = c.vente_id
+     WHERE c.jeton = $1
+     FOR UPDATE OF c`,
+    [jeton],
+  )
+  return rows[0] ?? null
+}
+
+export async function marquerAnnulee(connexion: Connexion, commandeId: number) {
+  await connexion.query(`UPDATE commande SET etat = 'annulee' WHERE id = $1`, [commandeId])
+}
