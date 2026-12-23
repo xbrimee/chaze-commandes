@@ -1,4 +1,5 @@
 import type { Demande } from './commande.ts'
+import type { Remise } from './panier.ts'
 import type { Vente } from './vente.ts'
 
 export type Lecture = { etat: 'vente'; vente: Vente } | { etat: 'aucune' } | { etat: 'erreur' }
@@ -23,6 +24,39 @@ export type CommandeEnregistree = {
   lignes: { formuleId: number; quantite: number; prixUnitaireXpf: number }[]
   fraisLivraisonXpf: number
   totalXpf: number
+}
+
+/** Une commande vue par son lien : sans le nom, le téléphone ni l'endroit de dépose (R14). */
+export type CommandeVue = {
+  jeton: string
+  etat: 'enregistree' | 'prete' | 'remise' | 'annulee'
+  remise: Remise
+  lignes: { formuleId: number; nom: string; quantite: number; prixUnitaireXpf: number }[]
+  fraisLivraisonXpf: number
+  totalXpf: number
+  vente: { plat: string; dateVente: string; dateLimite: string }
+}
+
+export type LectureCommande =
+  | { etat: 'commande'; commande: CommandeVue }
+  | { etat: 'inconnue' }
+  | { etat: 'erreur' }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** Lit la commande d'un lien. Un 404 veut dire qu'elle n'existe pas : tout autre échec est une erreur. */
+export async function lireCommande(jeton: string): Promise<LectureCommande> {
+  // Un lien abîmé ne désigne aucune commande : inutile de le demander au serveur.
+  if (!UUID.test(jeton)) return { etat: 'inconnue' }
+  try {
+    const reponse = await fetch(`/api/commandes/${jeton}`)
+    if (reponse.status === 404) return { etat: 'inconnue' }
+    if (!reponse.ok) return { etat: 'erreur' }
+    const corps: unknown = await reponse.json()
+    return estCommandeVue(corps) ? { etat: 'commande', commande: corps } : { etat: 'erreur' }
+  } catch {
+    return { etat: 'erreur' }
+  }
 }
 
 export type Envoi =
@@ -112,6 +146,33 @@ function estCommande(corps: unknown): corps is CommandeEnregistree {
       (ligne: unknown) =>
         estObjet(ligne) &&
         estEntier(ligne.formuleId) &&
+        estEntier(ligne.quantite) &&
+        estEntier(ligne.prixUnitaireXpf),
+    )
+  )
+}
+
+const ETATS = new Set(['enregistree', 'prete', 'remise', 'annulee'])
+const REMISES = new Set(['maroe', 'fare', 'parea'])
+
+function estCommandeVue(corps: unknown): corps is CommandeVue {
+  if (!estObjet(corps) || !estObjet(corps.vente) || !Array.isArray(corps.lignes)) return false
+  const { vente, lignes } = corps
+  return (
+    typeof corps.jeton === 'string' &&
+    ETATS.has(corps.etat as string) &&
+    REMISES.has(corps.remise as string) &&
+    estEntier(corps.fraisLivraisonXpf) &&
+    estEntier(corps.totalXpf) &&
+    typeof vente.plat === 'string' &&
+    typeof vente.dateVente === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(vente.dateVente) &&
+    estDate(vente.dateLimite) &&
+    lignes.every(
+      (ligne: unknown) =>
+        estObjet(ligne) &&
+        estEntier(ligne.formuleId) &&
+        typeof ligne.nom === 'string' &&
         estEntier(ligne.quantite) &&
         estEntier(ligne.prixUnitaireXpf),
     )
