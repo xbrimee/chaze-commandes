@@ -126,16 +126,28 @@ describe('Annuler une commande', () => {
     expect(await lireEtat()).toEqual([{ restantes: 9, etat: 'enregistree' }])
   })
 
-  it('R08 : les parts rendues rouvrent une vente complète, sans dépasser son total', async () => {
+  it('R08 : les parts rendues rouvrent une vente complète', async () => {
     await creerVente(base, { restantes: 3 })
+    const jeton = await commander()
+    await expect(commander()).rejects.toMatchObject({ code: 'PARTS_INSUFFISANTES' })
+
+    await annuler(jeton)
+    await commander()
+
+    expect(await lireEtat()).toEqual([
+      { restantes: 0, etat: 'annulee' },
+      { restantes: 0, etat: 'enregistree' },
+    ])
+  })
+
+  it('R08 : la seule commande annulée, la vente retrouve son total, pas plus', async () => {
+    await creerVente(base, { restantes: 20 })
     const jeton = await commander()
 
     await annuler(jeton)
+    await annuler(jeton)
 
-    const { rows } = await base.query(
-      'SELECT parts_restantes AS restantes, parts_total AS total FROM vente',
-    )
-    expect(rows).toEqual([{ restantes: 3, total: 20 }])
+    expect(await lireEtat()).toEqual([{ restantes: 20, etat: 'annulee' }])
   })
 
   it('renvoie null pour un jeton inconnu', async () => {

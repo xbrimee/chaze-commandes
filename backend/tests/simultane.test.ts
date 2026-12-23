@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { Base } from '../src/base/base.ts'
 import { migrer } from '../src/base/migrer.ts'
+import { annulerCommande } from '../src/services/annulation.ts'
 import { enregistrerCommande } from '../src/services/commande.ts'
 import { creerVente } from './creer-vente.ts'
 import { ouvrirPostgres } from './postgres-complet.ts'
@@ -110,5 +111,29 @@ describe.skipIf(!adresse && !process.env.CI)('Des commandes au même instant', (
        FROM vente`,
     )
     expect(rows).toEqual([{ restantes: 0, enregistrees: 1 }])
+  }, 30_000)
+
+  it('R19 : refuse une annulation quand la vente ferme au même instant', async () => {
+    await creerVente(base, { restantes: 1 })
+    const [commande] = await commanderEnsemble(1)
+    if (commande?.status !== 'fulfilled') throw new Error('La commande a été refusée.')
+    const { jeton } = commande.value
+
+    const { annulation } = await base.transaction(async (connexion) => {
+      await connexion.query(`UPDATE vente SET etat = 'fermee'`)
+      const enCours = Promise.allSettled([
+        annulerCommande(base, jeton, new Date('2027-01-06T12:00:00-10:00')),
+      ])
+      await expect.poll(compterEnAttente, { timeout: 20_000 }).toBe(1)
+      return { annulation: enCours }
+    })
+
+    const [resultat] = await annulation
+    expect(resultat).toMatchObject({ status: 'rejected', reason: { code: 'ANNULATION_FERMEE' } })
+    const { rows } = await base.query(
+      `SELECT v.parts_restantes AS restantes, c.etat
+       FROM vente v JOIN commande c ON c.vente_id = v.id`,
+    )
+    expect(rows).toEqual([{ restantes: 0, etat: 'enregistree' }])
   }, 30_000)
 })
