@@ -79,12 +79,15 @@ describe('La page d’une commande', () => {
     expect(texte(paiement)).toBeTruthy()
   })
 
-  it('dit qu’une commande annulée n’est pas à payer', async () => {
-    repondre(json({ ...COMMANDE, etat: 'annulee' }))
+  it.each([
+    ['remise', 'Votre commande vous a été remise.'],
+    ['annulee', 'Cette commande est annulée : vous n’avez rien à payer.'],
+  ] as const)('dit qu’une commande %s n’est plus à payer', async (etat, phrase) => {
+    repondre(json({ ...COMMANDE, etat }))
 
     render(<PageCommande jeton={JETON} />)
 
-    expect(await screen.findByText('Cette commande est annulée : vous n’avez rien à payer.')).toBeTruthy()
+    expect(await screen.findByText(phrase)).toBeTruthy()
     expect(screen.queryByText(/^À payer/)).toBeNull()
     expect(texte('Total')).toBeTruthy()
   })
@@ -104,7 +107,9 @@ describe('La page d’une commande', () => {
     render(<PageCommande jeton={JETON} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Réessayer' }))
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Porc au caramel' })).toBeTruthy()
+    // Le titre reçoit le focus : un lecteur d'écran annonce la commande enfin chargée.
+    const titre = await screen.findByRole('heading', { level: 1, name: 'Porc au caramel' })
+    expect(document.activeElement).toBe(titre)
     expect(appels).toHaveBeenCalledTimes(2)
   })
 })
