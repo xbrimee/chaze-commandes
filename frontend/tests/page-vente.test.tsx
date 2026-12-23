@@ -110,7 +110,9 @@ describe('La page de la vente', () => {
 
     render(<PageVente />)
 
-    expect(await screen.findByText('Déjà commandé ? Votre commande reste prévue pour vendredi 8 janvier.')).toBeTruthy()
+    expect(
+      await screen.findByText('Déjà commandé ? Vente du vendredi 8 janvier : votre lien donne l’état de votre commande.'),
+    ).toBeTruthy()
     const numero = screen.getByRole('link', { name: /^89\s21\s49\s08$/ })
     expect(numero.getAttribute('href')).toBe('tel:+68989214908')
   })
