@@ -521,6 +521,51 @@ describe('Vos coordonnées', () => {
     expect(screen.getByText('Toutes les parts sont prises.')).toBeTruthy()
   })
 
+  /** Une relecture de la vente qui n’arrive qu’au moment voulu par le test. */
+  function relectureEnAttente() {
+    let arriver: (reponse: Response) => void = () => {}
+    const reponse = new Promise<Response>((resolue) => (arriver = resolue)) as unknown as Response
+    return { reponse, arriver: (vente: Vente) => act(async () => arriver(json(vente))) }
+  }
+  // Une fonction : le corps d’une réponse ne se lit qu’une fois.
+  const partsRefusees = () => json({ code: 'PARTS_INSUFFISANTES', message: 'Il ne reste que 12 parts.' }, 409)
+  const AUTRE_VENTE = { ...VENTE, dateVente: '2027-01-15', formules: [{ id: 3, nom: 'avec riz', prixXpf: 1100 }] }
+
+  it('R17 : après un envoi incertain, renvoie la même demande même si la vente a été relue', async () => {
+    const relecture = relectureEnAttente()
+    const appels = await jusquAuxCoordonnees(partsRefusees(), relecture.reponse, new TypeError('Failed to fetch'))
+    remplir()
+    fireEvent.click(bouton(/^Commander/))
+    await screen.findByRole('heading', { level: 1, name: 'Porc au caramel' })
+    fireEvent.click(bouton(/^Commander/))
+    fireEvent.click(bouton(/^Continuer/))
+    fireEvent.click(bouton(/^Commander/))
+    await screen.findByRole('button', { name: /^Renvoyer la commande/ })
+
+    await relecture.arriver(AUTRE_VENTE)
+    fireEvent.click(bouton(/^Renvoyer la commande/))
+
+    await waitFor(() => expect(appels).toHaveBeenCalledTimes(5))
+    expect(corps(appels, 4)).toEqual(corps(appels, 3))
+  })
+
+  it('garde sur la confirmation la vente de la commande, même relue ensuite', async () => {
+    const relecture = relectureEnAttente()
+    await jusquAuxCoordonnees(partsRefusees(), relecture.reponse, json(ENREGISTREE, 201))
+    remplir()
+    fireEvent.click(bouton(/^Commander/))
+    await screen.findByRole('heading', { level: 1, name: 'Porc au caramel' })
+    fireEvent.click(bouton(/^Commander/))
+    fireEvent.click(bouton(/^Continuer/))
+    fireEvent.click(bouton(/^Commander/))
+    await screen.findByText('Votre commande est enregistrée.')
+
+    await relecture.arriver(AUTRE_VENTE)
+
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Vendredi 8 janvier')
+    expect(screen.getByText('2 avec riz')).toBeTruthy()
+  })
+
   it('R17 : sans réseau, propose de renvoyer la même commande avec la même clé', async () => {
     const appels = await jusquAuxCoordonnees(new TypeError('Failed to fetch'), json(ENREGISTREE, 201))
     remplir()
