@@ -121,6 +121,10 @@ function FicheVente({ vente, actualiser }: { vente: Vente; actualiser: () => voi
   const [etape, setEtape] = useState<Etape>('plat')
   const [tousLesChoix, setChoix] = useState<Choix>({})
   const choix = proposes(tousLesChoix, vente.formules)
+  // Les parts d'une formule disparue sont oubliées : remise plus tard, elle repart de zéro (R07).
+  useEffect(() => {
+    setChoix((avant) => proposes(avant, vente.formules))
+  }, [vente.formules])
   const [alerte, setAlerte] = useState<string | null>(null)
   const [remise, setRemise] = useState<Remise>('maroe')
   const [lieu, setLieu] = useState('')
