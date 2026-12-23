@@ -102,6 +102,21 @@ describe('La page de la vente', () => {
     expect(screen.queryByRole('button', { name: 'Commander' })).toBeNull()
   })
 
+  it.each([
+    ['fermées', { commandesOuvertes: false }],
+    ['complètes', { partsRestantes: 0, commandesOuvertes: false }],
+  ])('R04 : commandes %s, rappelle le jour aux clients et donne le numéro de Chaze', async (_cas, etat) => {
+    repondre(json({ ...VENTE, ...etat }))
+
+    render(<PageVente />)
+
+    expect(
+      await screen.findByText('Déjà commandé ? Vente du vendredi 8 janvier : votre lien donne l’état de votre commande.'),
+    ).toBeTruthy()
+    const numero = screen.getByRole('link', { name: /^89\s21\s49\s08$/ })
+    expect(numero.getAttribute('href')).toBe('tel:+68989214908')
+  })
+
   it('le dit quand aucune vente n’est ouverte', async () => {
     repondre(json({ code: 'AUCUNE_VENTE', message: "Aucune vente n'est ouverte pour le moment." }, 404))
 

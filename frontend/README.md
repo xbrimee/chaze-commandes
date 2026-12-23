@@ -24,6 +24,7 @@ Le site a deux pages : la vente, à toute adresse, et la commande d'un client, �
 | `src/Cadre.tsx`, `src/Recu.tsx` | le cadre commun aux deux pages, et le reçu d'une commande |
 | `src/LienCommande.tsx` | le lien à garder, donné à la confirmation, et le bouton pour le copier |
 | `src/api.ts` | les appels à l'API |
+| `src/chaze.ts` | le numéro public de Chaze, donné quand les commandes sont fermées |
 | `src/format.ts` | les prix, les dates en heure de Tahiti, les parts et la livraison, en toutes lettres |
 | `src/vente.ts` | la forme de la vente renvoyée par l'API |
 | `src/styles.css` | le style de la maquette : une police, fond sombre, téléphone d'abord |
