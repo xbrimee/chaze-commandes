@@ -35,33 +35,41 @@ describe.skipIf(!adresse && !process.env.CI)('Des commandes au même instant', (
     return rows[0]!.nombre
   }
 
-  /**
-   * Bloque la vente, attend que toutes les commandes soient arrivées devant,
-   * puis la libère. Elles ont donc toutes lu le même stock avant de réserver.
-   */
-  async function commanderEnsemble(nombre: number, creerCle: () => string = randomUUID) {
-    const commander = () =>
-      enregistrerCommande(
-        base,
-        {
-          cleEnvoi: creerCle(),
-          nomClient: 'Client Exemple',
-          telephone: '87000000',
-          remise: 'maroe',
-          lieuDepose: null,
-          lignes: [{ formuleId: 1, quantite: 1 }],
-        },
-        new Date('2027-01-06T12:00:00-10:00'),
-      )
+  /** Une part avec riz, à retirer à Maroe. */
+  const commander = (cleEnvoi: string = randomUUID()) =>
+    enregistrerCommande(
+      base,
+      {
+        cleEnvoi,
+        nomClient: 'Client Exemple',
+        telephone: '87000000',
+        remise: 'maroe',
+        lieuDepose: null,
+        lignes: [{ formuleId: 1, quantite: 1 }],
+      },
+      new Date('2027-01-06T12:00:00-10:00'),
+    )
 
-    const { commandes } = await base.transaction(async (connexion) => {
+  const annuler = (jeton: string) =>
+    annulerCommande(base, jeton, new Date('2027-01-06T12:00:00-10:00'))
+
+  /**
+   * Bloque la vente, attend que toutes les actions soient arrivées devant,
+   * puis la libère. Elles ont donc toutes lu le même stock avant de le changer.
+   */
+  async function lancerEnsemble<Resultat>(actions: (() => Promise<Resultat>)[]) {
+    const { resultats } = await base.transaction(async (connexion) => {
       await connexion.query('SELECT id FROM vente FOR UPDATE')
-      const enCours = Promise.allSettled(Array.from({ length: nombre }, commander))
-      await expect.poll(compterEnAttente, { timeout: 20_000 }).toBe(nombre)
+      const enCours = Promise.allSettled(actions.map((action) => action()))
+      await expect.poll(compterEnAttente, { timeout: 20_000 }).toBe(actions.length)
       // Dans un objet : seule, la promesse serait attendue avant de libérer la vente.
-      return { commandes: enCours }
+      return { resultats: enCours }
     })
-    return commandes
+    return resultats
+  }
+
+  async function commanderEnsemble(nombre: number, creerCle: () => string = randomUUID) {
+    return lancerEnsemble(Array.from({ length: nombre }, () => () => commander(creerCle())))
   }
 
   it.each([
@@ -113,17 +121,49 @@ describe.skipIf(!adresse && !process.env.CI)('Des commandes au même instant', (
     expect(rows).toEqual([{ restantes: 0, enregistrees: 1 }])
   }, 30_000)
 
+  it('R12 : deux annulations au même instant rendent les parts une seule fois', async () => {
+    await creerVente(base, { restantes: 1 })
+    const { jeton } = await commander()
+
+    const resultats = await lancerEnsemble([() => annuler(jeton), () => annuler(jeton)])
+
+    expect(resultats.map(({ status }) => status)).toEqual(['fulfilled', 'fulfilled'])
+    const { rows } = await base.query('SELECT parts_restantes AS restantes FROM vente')
+    expect(rows).toEqual([{ restantes: 1 }])
+  }, 30_000)
+
+  it('R08 : une annulation et deux commandes de la dernière part au même instant', async () => {
+    await creerVente(base, { restantes: 1 })
+    const { jeton } = await commander()
+
+    const resultats = await lancerEnsemble<unknown>([
+      () => annuler(jeton),
+      () => commander(),
+      () => commander(),
+    ])
+
+    // Selon l'ordre d'arrivée, la part rendue est reprise par une commande, ou reste libre.
+    for (const resultat of resultats.slice(1)) {
+      if (resultat.status === 'rejected') {
+        expect(resultat.reason).toMatchObject({ code: 'PARTS_INSUFFISANTES' })
+      }
+    }
+    const { rows } = await base.query<{ restantes: number; gardees: number }>(
+      `SELECT parts_restantes AS restantes,
+              (SELECT count(*)::int FROM commande WHERE etat <> 'annulee') AS gardees
+       FROM vente`,
+    )
+    expect(resultats[0]!.status).toBe('fulfilled')
+    expect(rows[0]!.restantes + rows[0]!.gardees).toBe(1)
+  }, 30_000)
+
   it('R19 : refuse une annulation quand la vente ferme au même instant', async () => {
     await creerVente(base, { restantes: 1 })
-    const [commande] = await commanderEnsemble(1)
-    if (commande?.status !== 'fulfilled') throw new Error('La commande a été refusée.')
-    const { jeton } = commande.value
+    const { jeton } = await commander()
 
     const { annulation } = await base.transaction(async (connexion) => {
       await connexion.query(`UPDATE vente SET etat = 'fermee'`)
-      const enCours = Promise.allSettled([
-        annulerCommande(base, jeton, new Date('2027-01-06T12:00:00-10:00')),
-      ])
+      const enCours = Promise.allSettled([annuler(jeton)])
       await expect.poll(compterEnAttente, { timeout: 20_000 }).toBe(1)
       return { annulation: enCours }
     })
