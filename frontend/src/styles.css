@@ -311,6 +311,13 @@ button {
   font-variant-numeric: lining-nums tabular-nums;
 }
 
+/* Les liens du panneau, le numéro de Chaze ou le lien d'une commande : la couleur du texte, soulignés. */
+.carte a {
+  color: var(--lin);
+  text-decoration-color: #ece3d366;
+  text-underline-offset: 3px;
+}
+
 .fermee {
   margin-top: 16px;
   font: 300 22px / 1.2 News, serif;
@@ -530,9 +537,6 @@ fieldset {
 .adresse {
   display: block;
   margin-top: 6px;
-  color: var(--lin);
-  text-decoration-color: var(--filet);
-  text-underline-offset: 3px;
   overflow-wrap: anywhere;
 }
 

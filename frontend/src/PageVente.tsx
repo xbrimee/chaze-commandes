@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'rea
 import { envoyerCommande, lireVente, type CommandeEnregistree, type Lecture } from './api.ts'
 import sauce from './assets/sauce.webp'
 import { Cadre } from './Cadre.tsx'
+import { TELEPHONE_CHAZE } from './chaze.ts'
 import {
   cleEnvoi,
   NOM_MAX,
@@ -290,11 +291,19 @@ function FicheVente({ vente, actualiser }: { vente: Vente; actualiser: () => voi
             </p>
           </>
         ) : (
-          <p role="status" className="fermee">
-            {vente.partsRestantes === 0
-              ? 'Toutes les parts sont prises.'
-              : `Les commandes sont fermées depuis le ${fin}.`}
-          </p>
+          <>
+            <p role="status" className="fermee">
+              {vente.partsRestantes === 0
+                ? 'Toutes les parts sont prises.'
+                : `Les commandes sont fermées depuis le ${fin}.`}
+            </p>
+            <p className="petit note">
+              Déjà commandé ? Votre commande reste prévue pour {jourDeVente(vente.dateVente)}.
+            </p>
+            <p className="petit note">
+              Une question ? Appelez Chaze au <a href={TELEPHONE_CHAZE.lien}>{TELEPHONE_CHAZE.texte}</a>.
+            </p>
+          </>
         )}
       </section>
     </Cadre>
