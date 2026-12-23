@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { changer, fraisDeLivraison, nombreDeParts, resume, total } from '../src/panier.ts'
+import { changer, fraisDeLivraison, nombreDeParts, proposes, resume, total } from '../src/panier.ts'
 
 const FORMULES = [
   { id: 1, nom: 'avec riz', prixXpf: 1000 },
@@ -63,5 +63,11 @@ describe('Le résumé des parts', () => {
 
   it('laisse de côté les formules sans part', () => {
     expect(resume({ 1: 0, 2: 3 }, FORMULES)).toBe('3 sans riz')
+  })
+})
+
+describe('Une vente remplacée', () => {
+  it('R07 : garde seulement les parts des formules encore proposées', () => {
+    expect(proposes({ 1: 2, 3: 1 }, FORMULES)).toEqual({ 1: 2 })
   })
 })

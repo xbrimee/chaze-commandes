@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PageVente } from '../src/PageVente.tsx'
 import type { Vente } from '../src/vente.ts'
@@ -411,17 +411,177 @@ describe('Vos coordonnées', () => {
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }))
   })
 
-  it('R07 : montre le refus du serveur et garde le formulaire', async () => {
-    await jusquAuxCoordonnees(json({ code: 'PARTS_INSUFFISANTES', message: 'Il ne reste qu’une part.' }, 409))
+  it('montre sur cet écran un refus qui porte sur les coordonnées, et garde le formulaire', async () => {
+    await jusquAuxCoordonnees(json({ code: 'DEMANDE_INVALIDE', message: 'Le numéro n’est pas valide.' }, 400))
     remplir()
 
     fireEvent.click(bouton(/^Commander/))
 
-    expect((await screen.findByRole('alert')).textContent).toBe('Il ne reste qu’une part.')
+    expect((await screen.findByRole('alert')).textContent).toBe('Le numéro n’est pas valide.')
     expect(champ('Nom').value).toBe('Client Exemple')
     // Rien n'a été enregistré : la commande reste modifiable.
     expect(champ('Nom').readOnly).toBe(false)
     expect(bouton(/^Modifier le retrait/).hasAttribute('disabled')).toBe(false)
+  })
+
+  it('R07 : sans assez de parts, ramène aux parts avec le message et le stock à jour', async () => {
+    const appels = await jusquAuxCoordonnees(
+      json({ code: 'PARTS_INSUFFISANTES', message: 'Il ne reste qu’une part.' }, 409),
+      json({ ...VENTE, partsRestantes: 1 }),
+    )
+    remplir()
+
+    fireEvent.click(bouton(/^Commander/))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Porc au caramel' })).toBeTruthy()
+    expect(screen.getByRole('alert').textContent).toBe('Il ne reste qu’une part.')
+    // Le nouveau stock est annoncé.
+    expect((await screen.findByText(/^1\spart restante$/)).getAttribute('role')).toBe('status')
+    expect(appels).toHaveBeenLastCalledWith('/api/vente')
+    // Ses parts sont gardées, mais il ne peut pas continuer avec trop de parts.
+    expect(screen.getByRole('status', { name: 'Parts avec riz' }).textContent).toBe('2')
+    fireEvent.click(bouton(/^Commander/))
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Porc au caramel')
+    expect(screen.getByRole('alert').textContent).toMatch(/^1\spart restante : retirez des parts/)
+
+    fireEvent.click(bouton('Retirer une part avec riz'))
+    expect(screen.queryByRole('alert')).toBeNull()
+    fireEvent.click(bouton(/^Commander/))
+    fireEvent.click(bouton(/^Continuer/))
+    expect(champ('Nom').value).toBe('Client Exemple')
+  })
+
+  it('R04 : des commandes fermées pendant la saisie ramènent à la vente, qui le dit', async () => {
+    await jusquAuxCoordonnees(
+      json({ code: 'COMMANDES_FERMEES', message: 'Les commandes sont fermées.' }, 409),
+      json({ ...VENTE, commandesOuvertes: false }),
+    )
+    remplir()
+
+    fireEvent.click(bouton(/^Commander/))
+
+    expect(await screen.findByText(/^Les commandes sont fermées depuis/)).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Porc au caramel')
+    expect(screen.queryByRole('button', { name: /^Commander/ })).toBeNull()
+  })
+
+  it('R07 : une vente remplacée garde l’écran et son message, sans les parts des formules disparues', async () => {
+    await jusquAuxCoordonnees(
+      json({ code: 'FORMULE_INCONNUE', message: 'Cette formule n’est pas proposée à cette vente.' }, 409),
+      json({ ...VENTE, dateVente: '2027-01-15', formules: [{ id: 3, nom: 'avec riz', prixXpf: 1100 }] }),
+    )
+    remplir()
+
+    fireEvent.click(bouton(/^Commander/))
+
+    expect(await screen.findByText(/1\s100\sF/)).toBeTruthy()
+    expect(screen.getByRole('alert').textContent).toBe('Cette formule n’est pas proposée à cette vente.')
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Porc au caramel' }))
+    expect(screen.getByRole('status', { name: 'Parts avec riz' }).textContent).toBe('0')
+    fireEvent.click(bouton(/^Commander/))
+    expect(screen.getByRole('alert').textContent).toBe('Choisissez au moins une part.')
+  })
+
+  it('garde l’écran et le message du refus quand la relecture ne trouve plus de vente', async () => {
+    const appels = await jusquAuxCoordonnees(
+      json({ code: 'AUCUNE_VENTE', message: 'Aucune vente n’est ouverte pour le moment.' }, 409),
+      json({ code: 'AUCUNE_VENTE', message: 'Aucune vente.' }, 404),
+    )
+    remplir()
+
+    fireEvent.click(bouton(/^Commander/))
+
+    await waitFor(() => expect(appels).toHaveBeenCalledTimes(3))
+    await act(async () => {})
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Porc au caramel')
+    expect(screen.getByRole('alert').textContent).toBe('Aucune vente n’est ouverte pour le moment.')
+  })
+
+  it('R04 : une relecture plus ancienne ne remplace pas la plus récente', async () => {
+    let ancienne: (reponse: Response) => void = () => {}
+    const refus = { code: 'PARTS_INSUFFISANTES', message: 'Il ne reste que 12 parts.' }
+    const appels = await jusquAuxCoordonnees(
+      json(refus, 409),
+      new Promise<Response>((arrivee) => (ancienne = arrivee)) as unknown as Response,
+      json(refus, 409),
+      json({ ...VENTE, partsRestantes: 0, commandesOuvertes: false }),
+    )
+    remplir()
+    fireEvent.click(bouton(/^Commander/))
+    await screen.findByRole('heading', { level: 1, name: 'Porc au caramel' })
+
+    // La première relecture tarde : le client renvoie sa commande, refusée à nouveau.
+    fireEvent.click(bouton(/^Commander/))
+    fireEvent.click(bouton(/^Continuer/))
+    fireEvent.click(bouton(/^Commander/))
+    expect(await screen.findByText('Toutes les parts sont prises.')).toBeTruthy()
+    await act(async () => ancienne(json(VENTE)))
+
+    expect(appels).toHaveBeenCalledTimes(5)
+    expect(screen.getByText('Toutes les parts sont prises.')).toBeTruthy()
+  })
+
+  /** Une relecture de la vente qui n’arrive qu’au moment voulu par le test. */
+  function relectureEnAttente() {
+    let arriver: (reponse: Response) => void = () => {}
+    const reponse = new Promise<Response>((resolue) => (arriver = resolue)) as unknown as Response
+    return { reponse, arriver: (vente: Vente) => act(async () => arriver(json(vente))) }
+  }
+  // Une fonction : le corps d’une réponse ne se lit qu’une fois.
+  const partsRefusees = () => json({ code: 'PARTS_INSUFFISANTES', message: 'Il ne reste que 12 parts.' }, 409)
+  const AUTRE_VENTE = { ...VENTE, dateVente: '2027-01-15', formules: [{ id: 3, nom: 'avec riz', prixXpf: 1100 }] }
+
+  it('R17 : après un envoi incertain, renvoie la même demande même si la vente a été relue', async () => {
+    const relecture = relectureEnAttente()
+    const appels = await jusquAuxCoordonnees(partsRefusees(), relecture.reponse, new TypeError('Failed to fetch'))
+    remplir()
+    fireEvent.click(bouton(/^Commander/))
+    await screen.findByRole('heading', { level: 1, name: 'Porc au caramel' })
+    fireEvent.click(bouton(/^Commander/))
+    fireEvent.click(bouton(/^Continuer/))
+    fireEvent.click(bouton(/^Commander/))
+    await screen.findByRole('button', { name: /^Renvoyer la commande/ })
+
+    await relecture.arriver(AUTRE_VENTE)
+    fireEvent.click(bouton(/^Renvoyer la commande/))
+
+    await waitFor(() => expect(appels).toHaveBeenCalledTimes(5))
+    expect(corps(appels, 4)).toEqual(corps(appels, 3))
+  })
+
+  it('garde sur la confirmation la vente de la commande, même relue ensuite', async () => {
+    const relecture = relectureEnAttente()
+    await jusquAuxCoordonnees(partsRefusees(), relecture.reponse, json(ENREGISTREE, 201))
+    remplir()
+    fireEvent.click(bouton(/^Commander/))
+    await screen.findByRole('heading', { level: 1, name: 'Porc au caramel' })
+    fireEvent.click(bouton(/^Commander/))
+    fireEvent.click(bouton(/^Continuer/))
+    fireEvent.click(bouton(/^Commander/))
+    await screen.findByText('Votre commande est enregistrée.')
+
+    await relecture.arriver(AUTRE_VENTE)
+
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Vendredi 8 janvier')
+    expect(screen.getByText('2 avec riz')).toBeTruthy()
+  })
+
+  it('R07 : une formule retirée puis remise par les relectures repart de zéro', async () => {
+    const relecture = relectureEnAttente()
+    await jusquAuxCoordonnees(partsRefusees(), relecture.reponse, partsRefusees(), json(VENTE))
+    remplir()
+    fireEvent.click(bouton(/^Commander/))
+    await screen.findByRole('heading', { level: 1, name: 'Porc au caramel' })
+    fireEvent.click(bouton(/^Commander/))
+    fireEvent.click(bouton(/^Continuer/))
+
+    // La relecture retire la formule pendant que le client est sur ses coordonnées,
+    // puis une seconde relecture la remet.
+    await relecture.arriver(AUTRE_VENTE)
+    fireEvent.click(bouton(/^Commander/))
+    expect(await screen.findByText(/1\s000\sF/)).toBeTruthy()
+
+    expect(screen.getByRole('status', { name: 'Parts avec riz' }).textContent).toBe('0')
   })
 
   it('R17 : sans réseau, propose de renvoyer la même commande avec la même clé', async () => {

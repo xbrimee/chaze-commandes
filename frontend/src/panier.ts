@@ -21,6 +21,11 @@ export function total(choix: Choix, formules: Formule[], remise: Remise, livrais
   return plats + fraisDeLivraison(remise, nombreDeParts(choix), livraison)
 }
 
+/** Les parts des formules proposées : une vente remplacée laisse de côté les autres (R07). */
+export function proposes(choix: Choix, formules: Formule[]): Choix {
+  return Object.fromEntries(formules.filter(({ id }) => choix[id] !== undefined).map(({ id }) => [id, choix[id]!]))
+}
+
 /** Ajoute ou retire une part, sans descendre sous 0 (R06) ni dépasser les parts restantes (R07). */
 export function changer(choix: Choix, formuleId: number, ecart: 1 | -1, restantes: number): Choix {
   const actuel = choix[formuleId] ?? 0

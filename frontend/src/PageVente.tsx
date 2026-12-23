@@ -8,6 +8,7 @@ import {
   verifierCoordonnees,
   type Cle,
   type Coordonnees,
+  type Demande,
   type ErreursCoordonnees,
 } from './commande.ts'
 import { jourDeVente, limite, livraison, partsRestantes, prix } from './format.ts'
@@ -15,6 +16,7 @@ import {
   changer,
   fraisDeLivraison,
   nombreDeParts,
+  proposes,
   resume,
   total,
   type Choix,
@@ -28,6 +30,7 @@ export function PageVente() {
   // null tant que la réponse n'est pas arrivée.
   const [lecture, setLecture] = useState<Lecture | null>(null)
   const [essai, setEssai] = useState(0)
+  const relecture = useRef(0)
 
   useEffect(() => {
     // Une réponse arrivée après le départ de la page est ignorée.
@@ -43,6 +46,16 @@ export function PageVente() {
   function reessayer() {
     setLecture(null)
     setEssai((n) => n + 1)
+  }
+
+  /** Relit la vente sans quitter la page : les choix du client sont gardés. */
+  function actualiser() {
+    const numero = ++relecture.current
+    void lireVente().then((resultat) => {
+      // Seule la dernière relecture compte, et seule une vente remplace celle affichée :
+      // la fiche reste à l'écran, avec son message, et un envoi en cours garde sa clé (R17).
+      if (numero === relecture.current && resultat.etat === 'vente') setLecture(resultat)
+    })
   }
 
   if (!lecture) {
@@ -79,7 +92,7 @@ export function PageVente() {
       </Cadre>
     )
   }
-  return <FicheVente vente={lecture.vente} />
+  return <FicheVente vente={lecture.vente} actualiser={actualiser} />
 }
 
 /** La photo du plat en fond, le logo en haut, et le contenu de la page. */
@@ -100,17 +113,26 @@ function Cadre({ children, occupe = false }: { children: ReactNode; occupe?: boo
 
 type Etape = 'plat' | 'ou' | 'qui' | 'merci'
 
-function FicheVente({ vente }: { vente: Vente }) {
+// Ces refus portent sur la vente ou les parts : le client y revient pour changer ses choix (R04, R07).
+const REFUS_DE_LA_VENTE = new Set(['AUCUNE_VENTE', 'COMMANDES_FERMEES', 'PARTS_INSUFFISANTES', 'FORMULE_INCONNUE'])
+
+function FicheVente({ vente, actualiser }: { vente: Vente; actualiser: () => void }) {
   const fin = limite(vente.dateLimite)
   const [etape, setEtape] = useState<Etape>('plat')
-  const [choix, setChoix] = useState<Choix>({})
-  const [sansPart, setSansPart] = useState(false)
+  const [tousLesChoix, setChoix] = useState<Choix>({})
+  const choix = proposes(tousLesChoix, vente.formules)
+  // Les parts d'une formule disparue sont oubliées : remise plus tard, elle repart de zéro (R07).
+  useEffect(() => {
+    setChoix((avant) => proposes(avant, vente.formules))
+  }, [vente.formules])
+  const [alerte, setAlerte] = useState<string | null>(null)
   const [remise, setRemise] = useState<Remise>('maroe')
   const [lieu, setLieu] = useState('')
   const [coordonnees, setCoordonnees] = useState<Coordonnees>({ nom: '', telephone: '' })
   // Gardée d'un écran à l'autre : la même commande renvoyée garde sa clé (R17).
   const cle = useRef<Cle | null>(null)
-  const [commande, setCommande] = useState<CommandeEnregistree | null>(null)
+  // La vente de la commande : une relecture peut remplacer celle affichée (R09).
+  const [recu, setRecu] = useState<{ commande: CommandeEnregistree; vente: Vente } | null>(null)
   const parts = nombreDeParts(choix)
   const titre = useRef<HTMLHeadingElement>(null)
   const aAnnoncer = useRef(false)
@@ -129,19 +151,25 @@ function FicheVente({ vente }: { vente: Vente }) {
   }
 
   function modifier(formuleId: number, ecart: 1 | -1) {
-    setChoix((avant) => changer(avant, formuleId, ecart, vente.partsRestantes))
-    setSansPart(false)
+    setChoix((avant) => changer(proposes(avant, vente.formules), formuleId, ecart, vente.partsRestantes))
+    setAlerte(null)
   }
 
   function commander() {
     if (parts === 0) {
-      setSansPart(true)
+      setAlerte('Choisissez au moins une part.')
+      return
+    }
+    // Le stock a pu baisser depuis le choix, après un refus du serveur.
+    if (parts > vente.partsRestantes) {
+      setAlerte(`${partsRestantes(vente.partsRestantes)} : retirez des parts pour continuer.`)
       return
     }
     aller('ou')
   }
 
-  if (etape === 'merci' && commande) {
+  if (etape === 'merci' && recu) {
+    const { commande, vente } = recu
     const servies = Object.fromEntries(commande.lignes.map(({ formuleId, quantite }) => [formuleId, quantite]))
     const prenom = coordonnees.nom.trim().split(/\s+/)[0]
     return (
@@ -185,8 +213,13 @@ function FicheVente({ vente }: { vente: Vente }) {
           setCoordonnees={setCoordonnees}
           cle={cle}
           retour={() => aller('ou')}
-          enregistree={(enregistree) => {
-            setCommande(enregistree)
+          refusee={(message) => {
+            setAlerte(message)
+            aller('plat')
+            actualiser()
+          }}
+          enregistree={(commande, venteEnvoyee) => {
+            setRecu({ commande, vente: venteEnvoyee })
             aller('merci')
           }}
         />
@@ -260,13 +293,13 @@ function FicheVente({ vente }: { vente: Vente }) {
                 <span>{prix(total(choix, vente.formules, 'maroe', vente.livraison))}</span>
               )}
             </button>
-            {sansPart && (
+            {alerte && (
               <p role="alert" className="alerte">
-                Choisissez au moins une part.
+                {alerte}
               </p>
             )}
             <p className="petit note">
-              <span>{partsRestantes(vente.partsRestantes)}</span>.{' '}
+              <span role="status">{partsRestantes(vente.partsRestantes)}</span>.{' '}
               <span>Commandes jusqu’au {fin}.</span>
             </p>
           </>
@@ -407,12 +440,14 @@ type ProprietesCoordonnees = {
   setCoordonnees: (coordonnees: Coordonnees) => void
   cle: RefObject<Cle | null>
   retour: () => void
-  enregistree: (commande: CommandeEnregistree) => void
+  /** Un refus sur la vente ou les parts, montré à l'écran des parts. */
+  refusee: (message: string) => void
+  enregistree: (commande: CommandeEnregistree, vente: Vente) => void
 }
 
 /** R13 : le nom et le téléphone, puis l'envoi de la commande (R17). */
 function PanneauCoordonnees(proprietes: ProprietesCoordonnees) {
-  const { vente, choix, remise, lieu, coordonnees, setCoordonnees, cle, retour, enregistree } = proprietes
+  const { vente, choix, remise, lieu, coordonnees, setCoordonnees, cle, retour, refusee, enregistree } = proprietes
   const [erreurs, setErreurs] = useState<ErreursCoordonnees>({})
   const [probleme, setProbleme] = useState<string | null>(null)
   const [envoi, setEnvoi] = useState(false)
@@ -422,6 +457,7 @@ function PanneauCoordonnees(proprietes: ProprietesCoordonnees) {
   const fige = envoi || incertain
   // Un second appui arrive parfois avant le nouvel affichage : le ref le voit tout de suite.
   const enCours = useRef(false)
+  const envoyee = useRef<{ demande: Omit<Demande, 'cleEnvoi'>; vente: Vente } | null>(null)
   const champs = { nom: useRef<HTMLInputElement>(null), telephone: useRef<HTMLInputElement>(null) }
 
   function changer(champ: keyof Coordonnees, valeur: string) {
@@ -442,15 +478,25 @@ function PanneauCoordonnees(proprietes: ProprietesCoordonnees) {
       return
     }
 
-    const demande = preparerDemande(choix, remise, lieu, coordonnees)
-    cle.current = cleEnvoi(cle.current, JSON.stringify(demande))
+    // Après un envoi incertain, la même demande repart telle quelle, même si une relecture
+    // a changé la vente entre-temps : changée, elle aurait une autre clé (R17).
+    const tentative =
+      incertain && envoyee.current
+        ? envoyee.current
+        : { demande: preparerDemande(choix, remise, lieu, coordonnees), vente }
+    envoyee.current = tentative
+    cle.current = cleEnvoi(cle.current, JSON.stringify(tentative.demande))
     enCours.current = true
     setEnvoi(true)
-    const resultat = await envoyerCommande({ cleEnvoi: cle.current.cle, ...demande })
+    const resultat = await envoyerCommande({ cleEnvoi: cle.current.cle, ...tentative.demande })
     enCours.current = false
     setEnvoi(false)
     if (resultat.etat === 'enregistree') {
-      enregistree(resultat.commande)
+      enregistree(resultat.commande, tentative.vente)
+      return
+    }
+    if (resultat.etat === 'refusee' && REFUS_DE_LA_VENTE.has(resultat.code)) {
+      refusee(resultat.message)
       return
     }
     // Un refus n'a rien enregistré : la commande redevient modifiable.

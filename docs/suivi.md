@@ -7,7 +7,7 @@ Ce tableau relie chaque règle à la tâche qui la réalise et au test qui la v�
 | R01 | un seul plat par vente | haute | #6 | `base.test.ts` |
 | R02 | nombre de parts fixé | haute | #6 | `base.test.ts` |
 | R03 | formules et prix | haute | #6, #23, reste « au moins une formule » | `base.test.ts`, `page-vente.test.tsx` |
-| R04 | date limite | haute | #7, #9, #23 | `vente.test.ts`, `enregistrement.test.ts`, `format.test.ts`, `page-vente.test.tsx` |
+| R04 | date limite | haute | #7, #9, #23, #28 | `vente.test.ts`, `enregistrement.test.ts`, `format.test.ts`, `page-vente.test.tsx` |
 | R05 | une seule vente ouverte | moyenne | #7 | `base.test.ts` |
 | R06 | au moins une part | haute | #8, #28 | `commande.test.ts`, `panier.test.ts`, `commande.test.ts` (frontend), `page-vente.test.tsx` |
 | R07 | refus en entier | haute | #9, #28 | `enregistrement.test.ts`, `panier.test.ts`, `api.test.ts`, `page-vente.test.tsx` |
