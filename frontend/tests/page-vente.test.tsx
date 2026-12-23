@@ -52,6 +52,8 @@ describe('La page de la vente', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Porc au caramel' })).toBeDefined()
     expect(appels).toHaveBeenCalledWith('/api/vente')
     expect(screen.getByText('Vendredi 8 janvier')).toBeDefined()
+    // Sans puces, VoiceOver dans Safari ne lit plus la liste comme une liste.
+    expect(screen.getByRole('list').getAttribute('role')).toBe('list')
     const [avecRiz, sansRiz] = screen.getAllByRole('listitem')
     expect(within(avecRiz!).getByText('Avec riz')).toBeDefined()
     expect(within(avecRiz!).getByText('1 000 F')).toBeDefined()
@@ -403,6 +405,7 @@ describe('Vos coordonnées', () => {
 
     expect(await screen.findByText('Votre commande est enregistrée.')).toBeTruthy()
     expect(screen.getByText('2 avec riz')).toBeTruthy()
+    expect(screen.getByRole('list').getAttribute('role')).toBe('list')
     expect(screen.getByText('Livraison vers Fare : Devant le magasin')).toBeTruthy()
     expect(screen.getByText(/2\s200\sF/)).toBeTruthy()
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }))
