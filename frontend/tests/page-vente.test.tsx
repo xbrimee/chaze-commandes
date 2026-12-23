@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PageVente } from '../src/PageVente.tsx'
 import type { Vente } from '../src/vente.ts'
@@ -435,7 +435,8 @@ describe('Vos coordonnées', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Porc au caramel' })).toBeTruthy()
     expect(screen.getByRole('alert').textContent).toBe('Il ne reste qu’une part.')
-    expect(await screen.findByText(/^1\spart restante$/)).toBeTruthy()
+    // Le nouveau stock est annoncé.
+    expect((await screen.findByText(/^1\spart restante$/)).getAttribute('role')).toBe('status')
     expect(appels).toHaveBeenLastCalledWith('/api/vente')
     // Ses parts sont gardées, mais il ne peut pas continuer avec trop de parts.
     expect(screen.getByRole('status', { name: 'Parts avec riz' }).textContent).toBe('2')
@@ -462,6 +463,62 @@ describe('Vos coordonnées', () => {
     expect(await screen.findByText(/^Les commandes sont fermées depuis/)).toBeTruthy()
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Porc au caramel')
     expect(screen.queryByRole('button', { name: /^Commander/ })).toBeNull()
+  })
+
+  it('R07 : une vente remplacée garde l’écran et son message, sans les parts des formules disparues', async () => {
+    await jusquAuxCoordonnees(
+      json({ code: 'FORMULE_INCONNUE', message: 'Cette formule n’est pas proposée à cette vente.' }, 409),
+      json({ ...VENTE, dateVente: '2027-01-15', formules: [{ id: 3, nom: 'avec riz', prixXpf: 1100 }] }),
+    )
+    remplir()
+
+    fireEvent.click(bouton(/^Commander/))
+
+    expect(await screen.findByText(/1\s100\sF/)).toBeTruthy()
+    expect(screen.getByRole('alert').textContent).toBe('Cette formule n’est pas proposée à cette vente.')
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Porc au caramel' }))
+    expect(screen.getByRole('status', { name: 'Parts avec riz' }).textContent).toBe('0')
+    fireEvent.click(bouton(/^Commander/))
+    expect(screen.getByRole('alert').textContent).toBe('Choisissez au moins une part.')
+  })
+
+  it('garde l’écran et le message du refus quand la relecture ne trouve plus de vente', async () => {
+    const appels = await jusquAuxCoordonnees(
+      json({ code: 'AUCUNE_VENTE', message: 'Aucune vente n’est ouverte pour le moment.' }, 409),
+      json({ code: 'AUCUNE_VENTE', message: 'Aucune vente.' }, 404),
+    )
+    remplir()
+
+    fireEvent.click(bouton(/^Commander/))
+
+    await waitFor(() => expect(appels).toHaveBeenCalledTimes(3))
+    await act(async () => {})
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Porc au caramel')
+    expect(screen.getByRole('alert').textContent).toBe('Aucune vente n’est ouverte pour le moment.')
+  })
+
+  it('R04 : une relecture plus ancienne ne remplace pas la plus récente', async () => {
+    let ancienne: (reponse: Response) => void = () => {}
+    const refus = { code: 'PARTS_INSUFFISANTES', message: 'Il ne reste que 12 parts.' }
+    const appels = await jusquAuxCoordonnees(
+      json(refus, 409),
+      new Promise<Response>((arrivee) => (ancienne = arrivee)) as unknown as Response,
+      json(refus, 409),
+      json({ ...VENTE, partsRestantes: 0, commandesOuvertes: false }),
+    )
+    remplir()
+    fireEvent.click(bouton(/^Commander/))
+    await screen.findByRole('heading', { level: 1, name: 'Porc au caramel' })
+
+    // La première relecture tarde : le client renvoie sa commande, refusée à nouveau.
+    fireEvent.click(bouton(/^Commander/))
+    fireEvent.click(bouton(/^Continuer/))
+    fireEvent.click(bouton(/^Commander/))
+    expect(await screen.findByText('Toutes les parts sont prises.')).toBeTruthy()
+    await act(async () => ancienne(json(VENTE)))
+
+    expect(appels).toHaveBeenCalledTimes(5)
+    expect(screen.getByText('Toutes les parts sont prises.')).toBeTruthy()
   })
 
   it('R17 : sans réseau, propose de renvoyer la même commande avec la même clé', async () => {
