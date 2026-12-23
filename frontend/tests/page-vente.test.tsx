@@ -411,17 +411,57 @@ describe('Vos coordonnées', () => {
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }))
   })
 
-  it('R07 : montre le refus du serveur et garde le formulaire', async () => {
-    await jusquAuxCoordonnees(json({ code: 'PARTS_INSUFFISANTES', message: 'Il ne reste qu’une part.' }, 409))
+  it('montre sur cet écran un refus qui porte sur les coordonnées, et garde le formulaire', async () => {
+    await jusquAuxCoordonnees(json({ code: 'DEMANDE_INVALIDE', message: 'Le numéro n’est pas valide.' }, 400))
     remplir()
 
     fireEvent.click(bouton(/^Commander/))
 
-    expect((await screen.findByRole('alert')).textContent).toBe('Il ne reste qu’une part.')
+    expect((await screen.findByRole('alert')).textContent).toBe('Le numéro n’est pas valide.')
     expect(champ('Nom').value).toBe('Client Exemple')
     // Rien n'a été enregistré : la commande reste modifiable.
     expect(champ('Nom').readOnly).toBe(false)
     expect(bouton(/^Modifier le retrait/).hasAttribute('disabled')).toBe(false)
+  })
+
+  it('R07 : sans assez de parts, ramène aux parts avec le message et le stock à jour', async () => {
+    const appels = await jusquAuxCoordonnees(
+      json({ code: 'PARTS_INSUFFISANTES', message: 'Il ne reste qu’une part.' }, 409),
+      json({ ...VENTE, partsRestantes: 1 }),
+    )
+    remplir()
+
+    fireEvent.click(bouton(/^Commander/))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Porc au caramel' })).toBeTruthy()
+    expect(screen.getByRole('alert').textContent).toBe('Il ne reste qu’une part.')
+    expect(await screen.findByText(/^1\spart restante$/)).toBeTruthy()
+    expect(appels).toHaveBeenLastCalledWith('/api/vente')
+    // Ses parts sont gardées, mais il ne peut pas continuer avec trop de parts.
+    expect(screen.getByRole('status', { name: 'Parts avec riz' }).textContent).toBe('2')
+    fireEvent.click(bouton(/^Commander/))
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Porc au caramel')
+    expect(screen.getByRole('alert').textContent).toMatch(/^1\spart restante : retirez des parts/)
+
+    fireEvent.click(bouton('Retirer une part avec riz'))
+    expect(screen.queryByRole('alert')).toBeNull()
+    fireEvent.click(bouton(/^Commander/))
+    fireEvent.click(bouton(/^Continuer/))
+    expect(champ('Nom').value).toBe('Client Exemple')
+  })
+
+  it('R04 : des commandes fermées pendant la saisie ramènent à la vente, qui le dit', async () => {
+    await jusquAuxCoordonnees(
+      json({ code: 'COMMANDES_FERMEES', message: 'Les commandes sont fermées.' }, 409),
+      json({ ...VENTE, commandesOuvertes: false }),
+    )
+    remplir()
+
+    fireEvent.click(bouton(/^Commander/))
+
+    expect(await screen.findByText(/^Les commandes sont fermées depuis/)).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Porc au caramel')
+    expect(screen.queryByRole('button', { name: /^Commander/ })).toBeNull()
   })
 
   it('R17 : sans réseau, propose de renvoyer la même commande avec la même clé', async () => {
