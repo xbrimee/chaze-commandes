@@ -8,6 +8,7 @@ import {
   verifierCoordonnees,
   type Cle,
   type Coordonnees,
+  type Demande,
   type ErreursCoordonnees,
 } from './commande.ts'
 import { jourDeVente, limite, livraison, partsRestantes, prix } from './format.ts'
@@ -126,7 +127,8 @@ function FicheVente({ vente, actualiser }: { vente: Vente; actualiser: () => voi
   const [coordonnees, setCoordonnees] = useState<Coordonnees>({ nom: '', telephone: '' })
   // Gardée d'un écran à l'autre : la même commande renvoyée garde sa clé (R17).
   const cle = useRef<Cle | null>(null)
-  const [commande, setCommande] = useState<CommandeEnregistree | null>(null)
+  // La vente de la commande : une relecture peut remplacer celle affichée (R09).
+  const [recu, setRecu] = useState<{ commande: CommandeEnregistree; vente: Vente } | null>(null)
   const parts = nombreDeParts(choix)
   const titre = useRef<HTMLHeadingElement>(null)
   const aAnnoncer = useRef(false)
@@ -162,7 +164,8 @@ function FicheVente({ vente, actualiser }: { vente: Vente; actualiser: () => voi
     aller('ou')
   }
 
-  if (etape === 'merci' && commande) {
+  if (etape === 'merci' && recu) {
+    const { commande, vente } = recu
     const servies = Object.fromEntries(commande.lignes.map(({ formuleId, quantite }) => [formuleId, quantite]))
     const prenom = coordonnees.nom.trim().split(/\s+/)[0]
     return (
@@ -211,8 +214,8 @@ function FicheVente({ vente, actualiser }: { vente: Vente; actualiser: () => voi
             aller('plat')
             actualiser()
           }}
-          enregistree={(enregistree) => {
-            setCommande(enregistree)
+          enregistree={(commande, venteEnvoyee) => {
+            setRecu({ commande, vente: venteEnvoyee })
             aller('merci')
           }}
         />
@@ -435,7 +438,7 @@ type ProprietesCoordonnees = {
   retour: () => void
   /** Un refus sur la vente ou les parts, montré à l'écran des parts. */
   refusee: (message: string) => void
-  enregistree: (commande: CommandeEnregistree) => void
+  enregistree: (commande: CommandeEnregistree, vente: Vente) => void
 }
 
 /** R13 : le nom et le téléphone, puis l'envoi de la commande (R17). */
@@ -450,6 +453,7 @@ function PanneauCoordonnees(proprietes: ProprietesCoordonnees) {
   const fige = envoi || incertain
   // Un second appui arrive parfois avant le nouvel affichage : le ref le voit tout de suite.
   const enCours = useRef(false)
+  const envoyee = useRef<{ demande: Omit<Demande, 'cleEnvoi'>; vente: Vente } | null>(null)
   const champs = { nom: useRef<HTMLInputElement>(null), telephone: useRef<HTMLInputElement>(null) }
 
   function changer(champ: keyof Coordonnees, valeur: string) {
@@ -470,15 +474,21 @@ function PanneauCoordonnees(proprietes: ProprietesCoordonnees) {
       return
     }
 
-    const demande = preparerDemande(choix, remise, lieu, coordonnees)
-    cle.current = cleEnvoi(cle.current, JSON.stringify(demande))
+    // Après un envoi incertain, la même demande repart telle quelle, même si une relecture
+    // a changé la vente entre-temps : changée, elle aurait une autre clé (R17).
+    const tentative =
+      incertain && envoyee.current
+        ? envoyee.current
+        : { demande: preparerDemande(choix, remise, lieu, coordonnees), vente }
+    envoyee.current = tentative
+    cle.current = cleEnvoi(cle.current, JSON.stringify(tentative.demande))
     enCours.current = true
     setEnvoi(true)
-    const resultat = await envoyerCommande({ cleEnvoi: cle.current.cle, ...demande })
+    const resultat = await envoyerCommande({ cleEnvoi: cle.current.cle, ...tentative.demande })
     enCours.current = false
     setEnvoi(false)
     if (resultat.etat === 'enregistree') {
-      enregistree(resultat.commande)
+      enregistree(resultat.commande, tentative.vente)
       return
     }
     if (resultat.etat === 'refusee' && REFUS_DE_LA_VENTE.has(resultat.code)) {
