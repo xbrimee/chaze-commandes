@@ -17,6 +17,7 @@ npm run verifier   # lint, types, tests et construction, comme sur GitHub
 |---|---|
 | `src/app.ts` | assemble les routes et la gestion des erreurs |
 | `src/serveur.ts` | lance l'application dans Node, pour le développement |
+| `src/configuration.ts` | lit et vérifie `GESTION_EMPREINTE` |
 | `src/lancer-mot-de-passe.ts` | tire un mot de passe pour la gestion et affiche son empreinte |
 | `src/erreurs.ts` | le format commun des erreurs |
 | `src/routes/` | un fichier par groupe de routes |
@@ -30,7 +31,7 @@ L'API met la base de développement à jour à son démarrage. Cette base, dans 
 
 `npm run exemple` ouvre une vente fictive (« Porc au caramel », 20 parts, avec ou sans riz, livraison à 100 F offerte dès 3 parts). Ses commandes ferment dans 7 jours à 20 h, heure de Tahiti. La relancer ferme la vente ouverte et en ouvre une nouvelle.
 
-`npm run mot-de-passe` affiche une seule fois un nouveau mot de passe, et la ligne `GESTION_EMPREINTE` à mettre dans `backend/.env`. Ce fichier reste sur l'ordinateur : git l'ignore. Changer cette ligne déconnecte tous les appareils. Ne jamais remettre une ancienne ligne : en tirer une nouvelle (D15).
+`npm run mot-de-passe` affiche une seule fois un nouveau mot de passe, et la ligne `GESTION_EMPREINTE` à mettre dans `backend/.env`. Ce fichier reste sur l'ordinateur : git l'ignore. L'API le lit à son démarrage. Sans cette ligne, la gestion refuse toute connexion, et le site des clients marche normalement. Changer cette ligne déconnecte tous les appareils. Ne jamais remettre une ancienne ligne : en tirer une nouvelle (D15).
 
 Pour repartir d'une base de développement vide, arrêter l'API, supprimer le dossier `donnees/`, puis relancer `npm run dev`.
 
@@ -45,6 +46,11 @@ Les tests de `simultane.test.ts` demandent un PostgreSQL complet, dont l'adresse
 | `POST /api/commandes` | 201 avec le jeton du lien, les lignes, les frais de livraison et le total, ou un refus |
 | `GET /api/commandes/:jeton` | la commande de ce lien, sans les données du client, ou un 404 `COMMANDE_INCONNUE` |
 | `POST /api/commandes/:jeton/annulation` | la commande annulée, comme la route précédente, ses parts rendues ; la même réponse si elle l'était déjà ; sinon un 404 ou un refus |
+| `POST /api/gestion/connexion` | `{ "connecte": true }` et le cookie de la session, avec `{ "motDePasse": "..." }` ; sinon un refus |
+| `GET /api/gestion/session` | `{ "connecte": true }` si la session est valable |
+| `POST /api/gestion/deconnexion` | `{ "connecte": false }`, session fermée et cookie effacé |
+
+Toute adresse sous `/api/gestion/`, sauf la connexion, demande une session, même si elle n'existe pas (R14). Le cookie est `Secure` : il marche en HTTPS, et en HTTP seulement sur `localhost`.
 
 Exemple de réponse de `GET /api/vente` :
 
@@ -94,6 +100,7 @@ Réponse : 2 parts livrées, la livraison n'est pas encore offerte. Le jeton ser
 | aucune vente ouverte | 404 | `AUCUNE_VENTE` |
 | limite passée, ou pas assez de parts | 409 | `COMMANDES_FERMEES`, `PARTS_INSUFFISANTES` |
 | annulation après la limite ou la fermeture, ou commande déjà prête ou remise | 409 | `ANNULATION_FERMEE`, `ANNULATION_IMPOSSIBLE` |
+| mauvais mot de passe, ou session absente, expirée ou fermée | 401 | `MOT_DE_PASSE_INCORRECT`, `CONNEXION_REQUISE` |
 
 Exemple de réponse de `GET /api/commandes/9b2e6f1c-7d4a-4e8b-a3c5-1f0d2e3b4c5a`. Elle ne contient ni le nom, ni le téléphone, ni l'endroit de dépose (R14), et garde les prix et les frais de la commande (R18). `etat` vaut `enregistree`, `prete`, `remise` ou `annulee`. `annulable` dit si le client peut encore annuler, à l'heure du serveur (R19).
 
