@@ -1,0 +1,83 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { PageGestion } from '../src/PageGestion.tsx'
+
+const json = (corps: unknown, status = 200) => new Response(JSON.stringify(corps), { status })
+const FERMEE = () => json({ code: 'CONNEXION_REQUISE', message: 'Connectez-vous pour continuer.' }, 401)
+const OUVERTE = () => json({ connecte: true })
+const COUPURE = new TypeError('Failed to fetch')
+
+const bouton = (name: string) => screen.getByRole('button', { name })
+const champ = () => screen.getByLabelText<HTMLInputElement>('Mot de passe')
+
+/** Ouvre /gestion. La première réponse dit si l'appareil est connecté. */
+async function ouvrir(...reponses: (Response | Error | Promise<Response>)[]) {
+  const appels = vi.fn<typeof fetch>()
+  for (const reponse of reponses) {
+    if (reponse instanceof Error) appels.mockRejectedValueOnce(reponse)
+    else appels.mockReturnValueOnce(Promise.resolve(reponse))
+  }
+  vi.stubGlobal('fetch', appels)
+  render(<PageGestion />)
+  await screen.findByRole('heading', { level: 1 })
+  return appels
+}
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+describe('La page /gestion', () => {
+  it('R14 : demande le mot de passe, puis ouvre l’espace', async () => {
+    const appels = await ouvrir(FERMEE(), OUVERTE())
+    expect(screen.queryByRole('button', { name: 'Se déconnecter' })).toBeNull()
+
+    fireEvent.change(champ(), { target: { value: 'k7mp-x4qd-9wtr-h2nb' } })
+    fireEvent.click(bouton('Se connecter'))
+
+    expect(await screen.findByRole('button', { name: 'Se déconnecter' })).toBeTruthy()
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }))
+    expect(appels.mock.calls.map(([adresse]) => adresse)).toEqual([
+      '/api/gestion/session',
+      '/api/gestion/connexion',
+    ])
+  })
+
+  it('propose de réessayer si la page n’a pas pu se charger', async () => {
+    await ouvrir(COUPURE, FERMEE())
+
+    fireEvent.click(bouton('Réessayer'))
+
+    expect(await screen.findByLabelText('Mot de passe')).toBeTruthy()
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Gestion' }))
+  })
+
+  it.each([
+    ['ferme la session', json({ connecte: false })],
+    ['ramène à la connexion si la session a déjà expiré', FERMEE()],
+  ])('R14 : « Se déconnecter » %s', async (_cas, reponse) => {
+    const appels = await ouvrir(OUVERTE(), reponse)
+
+    fireEvent.click(bouton('Se déconnecter'))
+
+    await waitFor(() => expect(champ().value).toBe(''))
+    expect(appels.mock.calls[1]![0]).toBe('/api/gestion/deconnexion')
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }))
+  })
+
+  it('R14 : dit que la déconnexion n’est peut-être pas passée après une coupure', async () => {
+    await ouvrir(OUVERTE(), COUPURE)
+
+    fireEvent.click(bouton('Se déconnecter'))
+
+    expect((await screen.findByRole('alert')).textContent).toMatch(/^La déconnexion n’est peut-être pas passée/)
+    expect(bouton('Se déconnecter')).toBeTruthy()
+  })
+
+  it('demande aux moteurs de recherche de l’ignorer', async () => {
+    await ouvrir(FERMEE())
+
+    expect(document.head.querySelector('meta[name=robots]')?.getAttribute('content')).toBe('noindex')
+  })
+})

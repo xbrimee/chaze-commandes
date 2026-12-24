@@ -53,6 +53,14 @@ describe('La connexion à la gestion', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it('n’accuse pas la saisie quand la gestion n’est pas configurée', async () => {
+    const message = 'La gestion n’a pas encore de mot de passe sur le serveur.'
+    connecter(MOT_DE_PASSE, json({ code: 'GESTION_FERMEE', message }, 403))
+
+    expect((await screen.findByRole('alert')).textContent).toBe(message)
+    expect(champ().getAttribute('aria-invalid')).toBeNull()
+  })
+
   it.each([
     ['une coupure', new TypeError('Failed to fetch')],
     ['une panne', json({ code: 'ERREUR_INTERNE', message: 'Un problème est survenu.' }, 500)],
