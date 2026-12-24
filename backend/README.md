@@ -9,6 +9,7 @@ npm install        # la première fois
 npm run dev        # lance l'API sur http://localhost:3000, et le site
 npm run migrer     # met à jour la base de développement sans lancer l'API
 npm run exemple    # ouvre une vente d'exemple dans la base de développement
+npm run mot-de-passe  # tire un mot de passe pour l'espace de gestion
 npm run verifier   # lint, types, tests et construction, comme sur GitHub
 ```
 
@@ -16,6 +17,7 @@ npm run verifier   # lint, types, tests et construction, comme sur GitHub
 |---|---|
 | `src/app.ts` | assemble les routes et la gestion des erreurs |
 | `src/serveur.ts` | lance l'application dans Node, pour le développement |
+| `src/lancer-mot-de-passe.ts` | tire un mot de passe pour la gestion et affiche son empreinte |
 | `src/erreurs.ts` | le format commun des erreurs |
 | `src/routes/` | un fichier par groupe de routes |
 | `src/services/` | les règles de gestion |
@@ -27,6 +29,8 @@ npm run verifier   # lint, types, tests et construction, comme sur GitHub
 L'API met la base de développement à jour à son démarrage. Cette base, dans `donnees/`, n'accepte qu'un programme à la fois. Un verrou le garantit : `npm run migrer` et `npm run exemple` refusent de s'exécuter tant que l'API tourne. Arrêter l'API avant de les lancer.
 
 `npm run exemple` ouvre une vente fictive (« Porc au caramel », 20 parts, avec ou sans riz, livraison à 100 F offerte dès 3 parts). Ses commandes ferment dans 7 jours à 20 h, heure de Tahiti. La relancer ferme la vente ouverte et en ouvre une nouvelle.
+
+`npm run mot-de-passe` affiche une seule fois un nouveau mot de passe, et la ligne `GESTION_EMPREINTE` à mettre dans `backend/.env`. Ce fichier reste sur l'ordinateur : git l'ignore. Changer cette ligne déconnecte tous les appareils (D15).
 
 Pour repartir d'une base de développement vide, arrêter l'API, supprimer le dossier `donnees/`, puis relancer `npm run dev`.
 
