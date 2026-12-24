@@ -52,7 +52,7 @@ describe('La page de la vente', () => {
     render(<PageVente />)
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Porc au caramel' })).toBeDefined()
-    expect(appels).toHaveBeenCalledWith('/api/vente')
+    expect(appels.mock.calls[0]![0]).toBe('/api/vente')
     expect(screen.getByText('Vendredi 8 janvier')).toBeDefined()
     // Sans puces, VoiceOver dans Safari ne lit plus la liste comme une liste.
     expect(screen.getByRole('list').getAttribute('role')).toBe('list')
@@ -469,7 +469,7 @@ describe('Vos coordonnées', () => {
     expect(screen.getByRole('alert').textContent).toBe('Il ne reste qu’une part.')
     // Le nouveau stock est annoncé.
     expect((await screen.findByText(/^1\spart restante$/)).getAttribute('role')).toBe('status')
-    expect(appels).toHaveBeenLastCalledWith('/api/vente')
+    expect(appels.mock.lastCall![0]).toBe('/api/vente')
     // Ses parts sont gardées, mais il ne peut pas continuer avec trop de parts.
     expect(screen.getByRole('status', { name: 'Parts avec riz' }).textContent).toBe('2')
     fireEvent.click(bouton(/^Commander/))
