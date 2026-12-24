@@ -566,11 +566,6 @@ fieldset {
   cursor: default;
 }
 
-/* La phrase reçoit le focus pour être lue : pas de contour autour. */
-.annulation p:focus {
-  outline: none;
-}
-
 .choix {
   display: flex;
   flex-wrap: wrap;

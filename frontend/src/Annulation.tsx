@@ -29,7 +29,6 @@ export function Annulation({ commande, annulee, relire }: ProprietesAnnulation) 
   }, [ouverte, refus])
 
   function demander(ouvrir: boolean) {
-    if (enCours.current) return
     aAnnoncer.current = true
     setOuverte(ouvrir)
   }
@@ -38,7 +37,6 @@ export function Annulation({ commande, annulee, relire }: ProprietesAnnulation) 
     if (enCours.current) return
     enCours.current = true
     setEnvoi(true)
-    setEchec(false)
     const resultat = await annulerCommande(commande.jeton)
     enCours.current = false
     setEnvoi(false)
@@ -86,19 +84,14 @@ export function Annulation({ commande, annulee, relire }: ProprietesAnnulation) 
         <button type="button" className="bouton" aria-disabled={envoi} onClick={() => void annuler()}>
           {envoi ? 'Annulation…' : echec ? 'Réessayer' : 'Oui, annuler'}
         </button>
-        {/* Après une coupure, la commande est peut-être déjà annulée : on ne propose plus de la garder. */}
-        {!echec && (
-          <button
-            type="button"
-            className="bouton"
-            aria-disabled={envoi}
-            onClick={() => demander(false)}
-          >
+        {/* Dès l'envoi, la commande est peut-être déjà annulée : on ne propose plus de la garder. */}
+        {!envoi && !echec && (
+          <button type="button" className="bouton" onClick={() => demander(false)}>
             Non, la garder
           </button>
         )}
       </div>
-      {echec && (
+      {echec && !envoi && (
         <p role="alert" className="alerte">
           L’annulation n’est peut-être pas passée. Vérifiez votre connexion, puis réessayez.
         </p>

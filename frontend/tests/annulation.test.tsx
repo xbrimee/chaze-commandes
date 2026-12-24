@@ -75,14 +75,14 @@ describe('Annuler sa commande', () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 })))
   })
 
-  it('n’envoie qu’une annulation pendant l’attente, et ne la laisse pas abandonner', async () => {
+  it('n’envoie qu’une annulation, et ne propose plus de garder la commande dès l’envoi', async () => {
     const appels = await ouvrir(new Promise<Response>(() => {}))
 
     fireEvent.click(bouton('Annuler ma commande'))
     fireEvent.click(bouton('Oui, annuler'))
     fireEvent.click(bouton('Annulation…'))
-    fireEvent.click(bouton('Non, la garder'))
 
+    expect(screen.getAllByRole('button')).toEqual([bouton('Annulation…')])
     expect(bouton('Annulation…').getAttribute('aria-disabled')).toBe('true')
     expect(appels).toHaveBeenCalledTimes(2)
   })
@@ -96,8 +96,10 @@ describe('Annuler sa commande', () => {
       'L’annulation n’est peut-être pas passée. Vérifiez votre connexion, puis réessayez.',
     )
     // La commande est peut-être déjà annulée : la page ne propose plus de la garder.
-    expect(screen.queryByRole('button', { name: 'Non, la garder' })).toBeNull()
+    expect(screen.getAllByRole('button')).toEqual([bouton('Réessayer')])
     fireEvent.click(bouton('Réessayer'))
+    expect(screen.getAllByRole('button')).toEqual([bouton('Annulation…')])
+    expect(screen.queryByRole('alert')).toBeNull()
 
     expect(await screen.findByText(/^Commande annulée/)).toBeTruthy()
     expect(appels).toHaveBeenCalledTimes(3)
