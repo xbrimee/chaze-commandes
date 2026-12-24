@@ -17,7 +17,7 @@ Ce tableau relie chaque règle à la tâche qui la réalise et au test qui la v�
 | R11 | retrait ou livraison, et ses frais | haute | #9, #21, #23, #28 | `base.test.ts`, `commande.test.ts`, `enregistrement.test.ts`, `route-commandes.test.ts`, `format.test.ts`, `panier.test.ts`, `commande.test.ts` (frontend), `page-vente.test.tsx`, `page-commande.test.tsx` |
 | R12 | annulation et parts rendues | moyenne | #44 | `annulation.test.ts`, `route-commandes.test.ts`, `simultane.test.ts`, `api.test.ts`, `annulation.test.tsx` |
 | R13 | données demandées | haute | #9, #28 | `route-commandes.test.ts`, `commande.test.ts` (frontend), `page-vente.test.tsx` |
-| R14 | données réservées à la gestion | haute | #9 pour le journal du serveur, #38 pour le lien de la commande, #49 pour le mot de passe, les sessions, les routes et le formulaire, reste la page | `route-commandes.test.ts`, `mot-de-passe.test.ts`, `session.test.ts`, `route-gestion.test.ts`, `configuration.test.ts`, `connexion.test.tsx` |
+| R14 | données réservées à la gestion | haute | #9 pour le journal du serveur, #38 pour le lien de la commande, #49 pour la connexion à la gestion | `route-commandes.test.ts`, `mot-de-passe.test.ts`, `session.test.ts`, `route-gestion.test.ts`, `configuration.test.ts`, `connexion.test.tsx`, `page-gestion.test.tsx` |
 | R15 | effacement après la vente | haute | | |
 | R16 | aucune donnée réelle dans le dépôt | haute | | |
 | R17 | envoi reçu deux fois | haute | #11, #28, #38 | `enregistrement.test.ts`, `route-commandes.test.ts`, `simultane.test.ts`, `commande.test.ts` (frontend), `api.test.ts`, `page-vente.test.tsx` |
@@ -39,3 +39,4 @@ Ces scénarios sont joués en entier avant chaque vente.
 | S7 | commande de 1 part, date limite passée | le client essaie de l'annuler | refus expliqué, commande gardée |
 | S8 | livraison à 100 F, offerte dès 3 parts | commander 2 parts livrées, puis 3 parts livrées | 2 100 F, puis livraison offerte |
 | S9 | commande enregistrée, date limite passée | ouvrir le lien donné à la confirmation | la commande et son montant, sans nom ni téléphone |
+| S10 | un téléphone connecté à la gestion | changer le mot de passe, relancer le serveur, puis ouvrir `/gestion` sur ce téléphone | le mot de passe est redemandé |

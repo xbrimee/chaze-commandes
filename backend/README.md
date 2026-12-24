@@ -100,6 +100,7 @@ Réponse : 2 parts livrées, la livraison n'est pas encore offerte. Le jeton ser
 | aucune vente ouverte | 404 | `AUCUNE_VENTE` |
 | limite passée, ou pas assez de parts | 409 | `COMMANDES_FERMEES`, `PARTS_INSUFFISANTES` |
 | annulation après la limite ou la fermeture, ou commande déjà prête ou remise | 409 | `ANNULATION_FERMEE`, `ANNULATION_IMPOSSIBLE` |
+| gestion sans mot de passe configuré | 403 | `GESTION_FERMEE` |
 | mauvais mot de passe, ou session absente, expirée ou fermée | 401 | `MOT_DE_PASSE_INCORRECT`, `CONNEXION_REQUISE` |
 
 Exemple de réponse de `GET /api/commandes/9b2e6f1c-7d4a-4e8b-a3c5-1f0d2e3b4c5a`. Elle ne contient ni le nom, ni le téléphone, ni l'endroit de dépose (R14), et garde les prix et les frais de la commande (R18). `etat` vaut `enregistree`, `prete`, `remise` ou `annulee`. `annulable` dit si le client peut encore annuler, à l'heure du serveur (R19).
