@@ -103,7 +103,7 @@ Réponse : 2 parts livrées, la livraison n'est pas encore offerte. Le jeton ser
 |---|---|---|
 | demande à corriger | 400 | `DEMANDE_INVALIDE`, `LIEU_MANQUANT`, `COMMANDE_VIDE`, `QUANTITE_INVALIDE`, `FORMULE_INCONNUE`, `FORMULE_EN_DOUBLE` |
 | aucune vente ouverte | 404 | `AUCUNE_VENTE` |
-| limite passée, ou pas assez de parts | 409 | `COMMANDES_FERMEES`, `PARTS_INSUFFISANTES` |
+| limite passée ou vente remplacée par une autre, ou pas assez de parts | 409 | `COMMANDES_FERMEES`, `PARTS_INSUFFISANTES` |
 | annulation après la limite ou la fermeture, ou commande déjà prête ou remise | 409 | `ANNULATION_FERMEE`, `ANNULATION_IMPOSSIBLE` |
 | vente inconnue de la gestion | 404 | `VENTE_INCONNUE` |
 | vente à ouvrir, fermer ou supprimer au mauvais moment | 409 | `DATE_LIMITE_PASSEE`, `VENTE_DEJA_OUVERTE`, `VENTE_PAS_OUVERTE`, `SUPPRESSION_IMPOSSIBLE` |

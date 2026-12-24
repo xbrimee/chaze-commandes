@@ -194,6 +194,23 @@ describe.skipIf(!adresse && !process.env.CI)('Des commandes au même instant', (
     expect(rows).toEqual([{ etat: 'ouverte' }, { etat: 'preparee' }])
   }, 30_000)
 
+  it('R04 : une autre vente ouvre au même instant, le refus parle de la vente commandée', async () => {
+    await creerVente(base)
+
+    const { commande } = await base.transaction(async (connexion) => {
+      await connexion.query(`UPDATE vente SET etat = 'fermee'`)
+      await creerVente(connexion, { restantes: 20 })
+      const enCours = Promise.allSettled([commander()])
+      await expect.poll(compterEnAttente, { timeout: 20_000 }).toBe(1)
+      return { commande: enCours }
+    })
+
+    expect(await commande).toMatchObject([
+      { reason: { code: 'COMMANDES_FERMEES', message: 'Cette vente vient de fermer.' } },
+    ])
+    expect((await base.query('SELECT id FROM commande')).rows).toEqual([])
+  }, 30_000)
+
   it('R04 : 10 commandes pendant que la vente ferme, toutes acceptées avant ou refusées après', async () => {
     await creerVente(base, { restantes: 20 })
 
