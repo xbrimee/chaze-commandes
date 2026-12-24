@@ -15,26 +15,59 @@ const entier = (min: number, max: number) => {
 const texte = (vide: string) =>
   z.string(vide).trim().min(1, vide).max(100, 'Ce texte est trop long : 100 signes au plus.')
 
-const schema = z.object({
-  plat: texte('Indiquez le plat.'),
-  dateVente: z.iso.date('Indiquez le jour de la vente.'),
-  // Un instant avec son décalage : l'heure ne dépend ni du téléphone, ni du serveur.
-  dateLimite: z.iso
-    .datetime({ offset: true, error: "Indiquez la date et l'heure limites." })
-    .transform((instant) => new Date(instant)),
-  parts: entier(1, PARTS_MAX),
-  livraison: z.object(
-    { fraisXpf: entier(0, PRIX_MAX), offerteDes: entier(1, PARTS_MAX).nullable() },
-    INCOMPLETE,
-  ),
-  formules: z
-    .array(
-      z.object({ nom: texte('Indiquez le nom de la formule.'), prixXpf: entier(1, PRIX_MAX) }),
+const formule = z.object(
+  { nom: texte('Indiquez le nom de la formule.'), prixXpf: entier(1, PRIX_MAX) },
+  INCOMPLETE,
+)
+
+/**
+ * Tous les champs à corriger sont signalés en une fois. Zod saute les contrôles
+ * qui suivent une erreur : `when` garde ceux dont les données sont lisibles.
+ */
+const schema = (maintenant: Date) =>
+  z
+    .object(
+      {
+        plat: texte('Indiquez le plat.'),
+        dateVente: z.iso.date('Indiquez le jour de la vente.'),
+        // Un instant avec son décalage : l'heure ne dépend ni du téléphone, ni du serveur.
+        dateLimite: z.iso
+          .datetime({ offset: true, error: "Indiquez la date et l'heure limites." })
+          .transform((instant) => new Date(instant))
+          .refine((limite) => maintenant < limite, 'Cette date limite est déjà passée.'),
+        parts: entier(1, PARTS_MAX),
+        livraison: z.object(
+          { fraisXpf: entier(0, PRIX_MAX), offerteDes: entier(1, PARTS_MAX).nullable() },
+          INCOMPLETE,
+        ),
+        formules: z
+          .array(formule, INCOMPLETE)
+          .min(1, 'Ajoutez au moins une formule.')
+          .max(10, 'Une vente a 10 formules au plus.')
+          .superRefine(signalerDoublons, { when: ({ value }) => Array.isArray(value) }),
+      },
       INCOMPLETE,
     )
-    .min(1, 'Ajoutez au moins une formule.')
-    .max(10, 'Une vente a 10 formules au plus.'),
-})
+    .refine(({ dateVente, dateLimite }) => jourATahiti(dateLimite) <= dateVente, {
+      path: ['dateLimite'],
+      error: 'La date limite est au plus tard le jour de la vente.',
+      when: ({ issues }) =>
+        issues.every(({ path: [champ] = [] }) => champ && champ !== 'dateVente' && champ !== 'dateLimite'),
+    })
+
+/** Les formules peuvent être mal remplies : seuls les noms lisibles sont comparés. */
+function signalerDoublons(formules: Partial<z.output<typeof formule>>[], contexte: z.RefinementCtx) {
+  const noms = formules.map((lue) => (typeof lue?.nom === 'string' ? lue.nom.toLowerCase() : ''))
+  noms.forEach((nom, i) => {
+    if (nom && noms.indexOf(nom) < i) {
+      contexte.addIssue({
+        code: 'custom',
+        path: [i, 'nom'],
+        message: 'Une autre formule porte déjà ce nom.',
+      })
+    }
+  })
+}
 
 /** Prépare une vente, que les clients ne voient pas encore. Renvoie son numéro. */
 export async function preparerVente(base: Base, corps: unknown, maintenant: Date) {
@@ -43,38 +76,17 @@ export async function preparerVente(base: Base, corps: unknown, maintenant: Date
   return base.transaction((connexion) => ajouterVente(connexion, vente))
 }
 
-/** Vérifie la demande, et signale tous les champs à corriger en une fois. */
-function lireVente(corps: unknown, maintenant: Date) {
-  const { success, data, error } = schema.safeParse(corps)
-  const erreurs = success
-    ? verifierRegles(data, maintenant)
-    : error.issues
-        .filter(({ path }) => path.length > 0)
-        .map(({ path, message }) => [path.join('.'), message])
-  if (!success || erreurs.length > 0) {
-    throw new Refus(
-      'DEMANDE_INVALIDE',
-      'Certains champs sont à corriger.',
-      Object.fromEntries(erreurs),
-    )
-  }
-  return data
-}
-
-function verifierRegles({ dateVente, dateLimite, formules }: NouvelleVente, maintenant: Date) {
-  const erreurs: [champ: string, message: string][] = []
-  if (maintenant >= dateLimite) {
-    erreurs.push(['dateLimite', 'Cette date limite est déjà passée.'])
-  } else if (jourATahiti(dateLimite) > dateVente) {
-    erreurs.push(['dateLimite', 'La date limite est au plus tard le jour de la vente.'])
-  }
-  const noms = formules.map(({ nom }) => nom.toLowerCase())
-  noms.forEach((nom, i) => {
-    if (noms.indexOf(nom) < i) {
-      erreurs.push([`formules.${i}.nom`, 'Une autre formule porte déjà ce nom.'])
-    }
-  })
-  return erreurs
+function lireVente(corps: unknown, maintenant: Date): NouvelleVente {
+  const { success, data, error } = schema(maintenant).safeParse(corps)
+  if (success) return data
+  const champs = error.issues
+    .filter(({ path }) => path.length > 0)
+    .map(({ path, message }) => [path.join('.'), message])
+  throw new Refus(
+    'DEMANDE_INVALIDE',
+    'Certains champs sont à corriger.',
+    Object.fromEntries(champs),
+  )
 }
 
 /** Tahiti est à UTC−10 toute l'année : il n'y a pas d'heure d'été. */
