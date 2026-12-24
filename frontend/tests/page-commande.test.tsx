@@ -82,7 +82,7 @@ describe('La page d’une commande', () => {
 
   it.each([
     ['remise', 'Votre commande vous a été remise.'],
-    ['annulee', 'Cette commande est annulée : vous n’avez rien à payer.'],
+    ['annulee', 'Commande annulée : vos parts sont rendues, vous n’avez rien à payer.'],
   ] as const)('dit qu’une commande %s n’est plus à payer', async (etat, phrase) => {
     repondre(json({ ...COMMANDE, etat }))
 
