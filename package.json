@@ -15,6 +15,7 @@
     "dev": "concurrently --names api,site --prefix-colors yellow,cyan \"npm run dev -w backend\" \"npm run dev -w frontend\"",
     "migrer": "npm run migrer -w backend",
     "exemple": "npm run exemple -w backend",
+    "mot-de-passe": "npm run mot-de-passe -w backend",
     "lint": "oxlint --deny-warnings",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
