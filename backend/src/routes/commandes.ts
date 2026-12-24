@@ -1,9 +1,8 @@
 import { Hono, type Context } from 'hono'
 import { z } from 'zod'
 import type { Base } from '../base/base.ts'
-import { lireCommande } from '../depots/commande.ts'
 import type { ErreurApi } from '../erreurs.ts'
-import { annulerCommande } from '../services/annulation.ts'
+import { annulerCommande, revoirCommande } from '../services/annulation.ts'
 import { enregistrerCommande } from '../services/commande.ts'
 import { lireDemande } from '../services/demande.ts'
 
@@ -26,7 +25,7 @@ export function commandes(base: Base, maintenant: () => Date) {
     })
     .get('/:jeton', async (c) => {
       const jeton = lireJeton(c)
-      const commande = jeton.success ? await lireCommande(base, jeton.data, maintenant()) : null
+      const commande = jeton.success ? await revoirCommande(base, jeton.data, maintenant()) : null
       if (!commande) return commandeInconnue(c)
       // L'état de la commande change : le navigateur la redemande à chaque fois.
       c.header('Cache-Control', 'no-store')
