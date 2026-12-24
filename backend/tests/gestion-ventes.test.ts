@@ -137,6 +137,25 @@ describe('POST /api/gestion/ventes', () => {
   })
 
   it.each([
+    [
+      'une limite passée et deux formules du même nom',
+      { dateLimite: '2027-01-01T20:00:00-10:00', formules: [VENTE.formules[0], { nom: 'Avec riz', prixXpf: 0 }] },
+      {
+        dateLimite: 'Cette date limite est déjà passée.',
+        'formules.1.nom': 'Une autre formule porte déjà ce nom.',
+        'formules.1.prixXpf': 'Indiquez un nombre entier, entre 1 et 100000.',
+      },
+    ],
+    [
+      'une limite après la vente',
+      { dateLimite: '2027-01-09T00:00:00-10:00' },
+      { dateLimite: 'La date limite est au plus tard le jour de la vente.' },
+    ],
+  ])('R03, R04 : signale %s, même si un autre champ est mal rempli', async (_cas, valeurs, champs) => {
+    await attendreRefus({ ...VENTE, plat: '', ...valeurs }, { plat: 'Indiquez le plat.', ...champs })
+  })
+
+  it.each([
     ['R04 : une limite à l’instant même', '2027-01-02T12:00:00-10:00', 'Cette date limite est déjà passée.'],
     ['R04 : une limite le lendemain de la vente', '2027-01-09T00:00:00-10:00', 'La date limite est au plus tard le jour de la vente.'],
   ])('%s, refusée', async (_cas, dateLimite, message) => {
@@ -147,7 +166,7 @@ describe('POST /api/gestion/ventes', () => {
     expect((await envoyer({ ...VENTE, dateLimite: '2027-01-08T23:59:00-10:00' })).status).toBe(201)
   })
 
-  it.each(['', '{', 'null', '[]'])('refuse le corps « %s » avec un 400', async (corps) => {
+  it.each(['', '{', 'null', '[]', '{"formules":[null]}'])('refuse le corps « %s » avec un 400', async (corps) => {
     expect((await envoyerTexte(corps)).status).toBe(400)
   })
 
