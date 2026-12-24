@@ -49,7 +49,11 @@ Les tests de `simultane.test.ts` demandent un PostgreSQL complet, dont l'adresse
 | `POST /api/gestion/connexion` | `{ "connecte": true }` et le cookie de la session, avec `{ "motDePasse": "..." }` ; sinon un refus |
 | `GET /api/gestion/session` | `{ "connecte": true }` si la session est valable |
 | `POST /api/gestion/deconnexion` | `{ "connecte": false }`, session fermée et cookie effacé |
+| `GET /api/gestion/ventes` | toutes les ventes, la plus récente en premier |
 | `POST /api/gestion/ventes` | 201 avec `{ "id": 1 }`, une vente préparée que les clients ne voient pas encore ; sinon un refus |
+| `POST /api/gestion/ventes/:id/ouverture` | la liste à jour, cette vente ouverte aux clients ; sinon un refus |
+| `POST /api/gestion/ventes/:id/fermeture` | la liste à jour, cette vente retirée du site, ses commandes gardées ; sinon un refus |
+| `DELETE /api/gestion/ventes/:id` | la liste à jour, sans cette vente préparée ; sinon un refus |
 
 Toute adresse sous `/api/gestion/`, sauf la connexion, demande une session, même si elle n'existe pas (R14). Le cookie est `Secure` : il marche en HTTPS, et en HTTP seulement sur `localhost`.
 
@@ -99,8 +103,10 @@ Réponse : 2 parts livrées, la livraison n'est pas encore offerte. Le jeton ser
 |---|---|---|
 | demande à corriger | 400 | `DEMANDE_INVALIDE`, `LIEU_MANQUANT`, `COMMANDE_VIDE`, `QUANTITE_INVALIDE`, `FORMULE_INCONNUE`, `FORMULE_EN_DOUBLE` |
 | aucune vente ouverte | 404 | `AUCUNE_VENTE` |
-| limite passée, ou pas assez de parts | 409 | `COMMANDES_FERMEES`, `PARTS_INSUFFISANTES` |
+| limite passée ou vente remplacée par une autre, ou pas assez de parts | 409 | `COMMANDES_FERMEES`, `PARTS_INSUFFISANTES` |
 | annulation après la limite ou la fermeture, ou commande déjà prête ou remise | 409 | `ANNULATION_FERMEE`, `ANNULATION_IMPOSSIBLE` |
+| vente inconnue de la gestion | 404 | `VENTE_INCONNUE` |
+| vente à ouvrir, fermer ou supprimer au mauvais moment | 409 | `DATE_LIMITE_PASSEE`, `VENTE_DEJA_OUVERTE`, `VENTE_PAS_OUVERTE`, `SUPPRESSION_IMPOSSIBLE` |
 | gestion sans mot de passe configuré | 403 | `GESTION_FERMEE` |
 | mauvais mot de passe, ou session absente, expirée ou fermée | 401 | `MOT_DE_PASSE_INCORRECT`, `CONNEXION_REQUISE` |
 
@@ -133,5 +139,7 @@ Exemple de demande pour `POST /api/gestion/ventes` :
 ```
 
 `dateLimite` porte son décalage avec l'heure universelle : `-10:00` pour Tahiti.
+
+Dans la liste, une vente a aussi `id`, `etat` (`preparee`, `ouverte` ou `fermee`), `partsTotal`, `partsRestantes` et `limitePassee`, à l'heure du serveur (R04). Ouvrir ou fermer deux fois donne la même réponse.
 
 Une erreur a toujours la forme `{ "code": "...", "message": "..." }`. Pour une vente à corriger, elle a aussi `champs`, avec le message de chaque champ : `{ "plat": "Indiquez le plat.", "formules.0.prixXpf": "..." }`.

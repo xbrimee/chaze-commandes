@@ -101,7 +101,12 @@ export async function enregistrerCommande(base: Base, demande: DemandeCommande, 
     })
     if (ajoutee && !(await reserverParts(connexion, vente.id, parts, maintenant))) {
       // La vente est relue : un autre client a pu prendre des parts entre-temps.
-      throw expliquerRefus(await trouverVenteOuverte(connexion), maintenant)
+      const relue = await trouverVenteOuverte(connexion)
+      if (relue && relue.id !== vente.id) {
+        // Une autre vente a ouvert : son stock n'explique pas ce refus.
+        throw new CommandeRefusee('COMMANDES_FERMEES', 'Cette vente vient de fermer.')
+      }
+      throw expliquerRefus(relue, maintenant)
     }
     // Lue dans la base, la réponse est la même pour les deux envois.
     return (await trouverCommande(connexion, demande.cleEnvoi))!

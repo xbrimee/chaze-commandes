@@ -61,6 +61,53 @@ export async function ajouterVente(connexion: Connexion, vente: NouvelleVente) {
   return id
 }
 
+export type EtatVente = 'preparee' | 'ouverte' | 'fermee'
+
+export type VenteDeGestion = VenteOuverte & {
+  etat: EtatVente
+  partsTotal: number
+}
+
+/** Toutes les ventes, la plus récente en premier. */
+export async function listerVentes(connexion: Connexion): Promise<VenteDeGestion[]> {
+  const { rows } = await connexion.query<VenteDeGestion>(
+    `SELECT id, plat, date_vente::text AS "dateVente", date_limite AS "dateLimite", etat,
+            parts_total AS "partsTotal", parts_restantes AS "partsRestantes",
+            json_build_object('fraisXpf', frais_livraison_xpf,
+                              'offerteDes', livraison_offerte_des) AS livraison,
+            (SELECT coalesce(json_agg(json_build_object('id', id, 'nom', nom, 'prixXpf', prix_xpf)
+                                      ORDER BY id), '[]')
+             FROM formule WHERE vente_id = vente.id) AS formules
+     FROM vente ORDER BY date_vente DESC, id DESC`,
+  )
+  return rows
+}
+
+export type VenteVerrouillee = { id: number; etat: EtatVente; dateLimite: Date }
+
+/**
+ * À appeler dans une transaction : toutes les ventes restent verrouillées
+ * jusqu'à la fin. Une commande en cours finit avant, ou attend.
+ */
+export async function verrouillerVentes(connexion: Connexion): Promise<VenteVerrouillee[]> {
+  // NO KEY : une commande en cours d'enregistrement garde son lien avec la vente.
+  const { rows } = await connexion.query<VenteVerrouillee>(
+    `SELECT id, etat, date_limite AS "dateLimite" FROM vente
+     ORDER BY id FOR NO KEY UPDATE`,
+  )
+  return rows
+}
+
+export async function changerEtat(connexion: Connexion, id: number, etat: EtatVente) {
+  await connexion.query('UPDATE vente SET etat = $2 WHERE id = $1', [id, etat])
+}
+
+/** La base refuse de supprimer une vente qui a des commandes. */
+export async function supprimerVente(connexion: Connexion, id: number) {
+  await connexion.query('DELETE FROM formule WHERE vente_id = $1', [id])
+  await connexion.query('DELETE FROM vente WHERE id = $1', [id])
+}
+
 /**
  * Vérifie et retire les parts dans la même requête : deux clients ne peuvent
  * pas prendre la même part (R08). Renvoie false si rien n'a été retiré.
