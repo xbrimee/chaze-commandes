@@ -14,7 +14,7 @@ export async function annulerCommande(base: Base, jeton: string, maintenant: Dat
     const commande = await verrouillerCommande(connexion, jeton)
     if (!commande) return null
     // Avant la date limite : un renvoi après une coupure retrouve l'annulation (R12).
-    if (commande.etat === 'annulee') return lireCommande(connexion, jeton)
+    if (commande.etat === 'annulee') return lireCommande(connexion, jeton, maintenant)
     if (commande.etat !== 'enregistree') {
       const etat = commande.etat === 'prete' ? 'prête' : 'remise'
       throw new CommandeRefusee(
@@ -31,6 +31,6 @@ export async function annulerCommande(base: Base, jeton: string, maintenant: Dat
     }
     await marquerAnnulee(connexion, commande.id)
     await rendreParts(connexion, commande.venteId, commande.id)
-    return lireCommande(connexion, jeton)
+    return lireCommande(connexion, jeton, maintenant)
   })
 }

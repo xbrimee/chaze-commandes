@@ -26,7 +26,7 @@ export function commandes(base: Base, maintenant: () => Date) {
     })
     .get('/:jeton', async (c) => {
       const jeton = lireJeton(c)
-      const commande = jeton.success ? await lireCommande(base, jeton.data) : null
+      const commande = jeton.success ? await lireCommande(base, jeton.data, maintenant()) : null
       if (!commande) return commandeInconnue(c)
       // L'état de la commande change : le navigateur la redemande à chaque fois.
       c.header('Cache-Control', 'no-store')

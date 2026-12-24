@@ -51,6 +51,8 @@ export type CommandeVue = {
   lignes: (Commande['lignes'][number] & { nom: string })[]
   fraisLivraisonXpf: number
   totalXpf: number
+  /** Le client peut encore l'annuler (R19) : même règle que `annulerCommande`. */
+  annulable: boolean
   vente: { plat: string; dateVente: string; dateLimite: Date }
 }
 
@@ -58,6 +60,7 @@ export type CommandeVue = {
 export async function lireCommande(
   connexion: Connexion,
   jeton: string,
+  maintenant: Date,
 ): Promise<CommandeVue | null> {
   // Les colonnes sont choisies une à une : les données du client restent en base (R14).
   const { rows } = await connexion.query<
@@ -65,10 +68,11 @@ export async function lireCommande(
   >(
     `SELECT c.id, c.jeton, c.etat, c.remise, c.frais_livraison_xpf AS "fraisLivraisonXpf",
             c.total_xpf AS "totalXpf", v.plat, v.date_vente::text AS "dateVente",
-            v.date_limite AS "dateLimite"
+            v.date_limite AS "dateLimite",
+            (c.etat = 'enregistree' AND v.etat = 'ouverte' AND v.date_limite > $2) AS annulable
      FROM commande c JOIN vente v ON v.id = c.vente_id
      WHERE c.jeton = $1`,
-    [jeton],
+    [jeton, maintenant],
   )
   if (!rows[0]) return null
   const { id, plat, dateVente, dateLimite, ...commande } = rows[0]
