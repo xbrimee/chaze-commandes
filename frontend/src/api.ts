@@ -75,11 +75,7 @@ export type Envoi =
  * réessaie avec la même clé, et le serveur ne l'enregistre qu'une fois (R17).
  */
 export async function envoyerCommande(demande: Demande, delaiMs?: number): Promise<Envoi> {
-  const options = {
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(demande),
-  }
-  const envoi = await poster('/api/commandes', options, delaiMs)
+  const envoi = await poster('/api/commandes', enJson(demande), delaiMs)
   if (envoi.etat !== 'recue') return envoi
   return estCommande(envoi.corps)
     ? { etat: 'enregistree', commande: envoi.corps }
@@ -105,6 +101,21 @@ export async function annulerCommande(
     ? { etat: 'annulee', commande: envoi.corps }
     : { etat: 'erreur' }
 }
+
+/** Ouvre une session de gestion. Son cookie reste invisible pour la page (D15). */
+export async function seConnecter(
+  motDePasse: string,
+): Promise<{ etat: 'ouverte' } | Refus | { etat: 'erreur' }> {
+  const envoi = await poster('/api/gestion/connexion', enJson({ motDePasse }))
+  if (envoi.etat !== 'recue') return envoi
+  const ouverte = estObjet(envoi.corps) && envoi.corps.connecte === true
+  return { etat: ouverte ? 'ouverte' : 'erreur' }
+}
+
+const enJson = (corps: unknown) => ({
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(corps),
+})
 
 /**
  * Un POST vers l'API : la réponse reçue, un refus avec son message, ou une erreur.
