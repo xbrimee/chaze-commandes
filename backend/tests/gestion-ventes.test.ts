@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { creerApp } from '../src/app.ts'
@@ -241,6 +242,30 @@ describe('Ouvrir, fermer et supprimer une vente', () => {
       }
       expect((await app().request('/api/vente')).status).toBe(statutClient)
     }
+  })
+
+  it('R04 : la fermeture garde les commandes reçues avant, et refuse les suivantes', async () => {
+    await creerVente(base, { restantes: 12 })
+    const commander = () =>
+      app().request('/api/commandes', {
+        method: 'POST',
+        body: JSON.stringify({
+          cleEnvoi: randomUUID(),
+          nomClient: 'Client Exemple',
+          telephone: '87000000',
+          remise: 'maroe',
+          lieuDepose: null,
+          lignes: [{ formuleId: 1, quantite: 2 }],
+        }),
+      })
+    expect((await commander()).status).toBe(201)
+
+    expect(await (await agir('POST /1/fermeture')).json()).toMatchObject([{ partsRestantes: 10 }])
+
+    expect(await (await commander()).json()).toMatchObject({ code: 'AUCUNE_VENTE' })
+    const { rows } = await base.query('SELECT vente_id, etat FROM commande')
+    expect(rows).toEqual([{ vente_id: 1, etat: 'enregistree' }])
+    expect(await lire('vente')).toMatchObject([{ etat: 'fermee', parts_restantes: 10 }])
   })
 
   it.each(['preparee', 'fermee'])('R04 : ouvre une vente %s jusqu’à sa date limite', async (etat) => {
