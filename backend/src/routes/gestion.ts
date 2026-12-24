@@ -4,6 +4,7 @@ import { z } from 'zod'
 import type { Base } from '../base/base.ts'
 import type { ErreurApi } from '../erreurs.ts'
 import { fermerSession, ouvrirSession, sessionValable } from '../services/session.ts'
+import { gestionVentes } from './gestion-ventes.ts'
 
 const COOKIE = 'session_gestion'
 
@@ -55,6 +56,7 @@ export function gestion(base: Base, maintenant: () => Date, empreinteMotDePasse:
         }
         return suite()
       })
+      .route('/ventes', gestionVentes(base, maintenant))
       .get('/session', (c) => c.json({ connecte: true }))
       .post('/deconnexion', async (c) => {
         const jeton = getCookie(c, COOKIE)

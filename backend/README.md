@@ -49,6 +49,7 @@ Les tests de `simultane.test.ts` demandent un PostgreSQL complet, dont l'adresse
 | `POST /api/gestion/connexion` | `{ "connecte": true }` et le cookie de la session, avec `{ "motDePasse": "..." }` ; sinon un refus |
 | `GET /api/gestion/session` | `{ "connecte": true }` si la session est valable |
 | `POST /api/gestion/deconnexion` | `{ "connecte": false }`, session fermée et cookie effacé |
+| `POST /api/gestion/ventes` | 201 avec `{ "id": 1 }`, une vente préparée que les clients ne voient pas encore ; sinon un refus |
 
 Toute adresse sous `/api/gestion/`, sauf la connexion, demande une session, même si elle n'existe pas (R14). Le cookie est `Secure` : il marche en HTTPS, et en HTTP seulement sur `localhost`.
 
@@ -118,4 +119,19 @@ Exemple de réponse de `GET /api/commandes/9b2e6f1c-7d4a-4e8b-a3c5-1f0d2e3b4c5a`
 }
 ```
 
-Une erreur a toujours la forme `{ "code": "...", "message": "..." }`.
+Exemple de demande pour `POST /api/gestion/ventes` :
+
+```json
+{
+  "plat": "Porc au caramel",
+  "dateVente": "2027-01-08",
+  "dateLimite": "2027-01-06T20:00:00-10:00",
+  "parts": 20,
+  "livraison": { "fraisXpf": 100, "offerteDes": 3 },
+  "formules": [{ "nom": "avec riz", "prixXpf": 1000 }]
+}
+```
+
+`dateLimite` porte son décalage avec l'heure universelle : `-10:00` pour Tahiti.
+
+Une erreur a toujours la forme `{ "code": "...", "message": "..." }`. Pour une vente à corriger, elle a aussi `champs`, avec le message de chaque champ : `{ "plat": "Indiquez le plat.", "formules.0.prixXpf": "..." }`.

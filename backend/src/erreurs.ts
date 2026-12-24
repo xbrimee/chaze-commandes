@@ -1,11 +1,13 @@
 import type { Context } from 'hono'
 import { HTTPException } from 'hono/http-exception'
-import { CommandeRefusee } from './services/commande.ts'
+import { Refus } from './services/refus.ts'
 
 /** Le format de toutes les erreurs renvoyées par l'API. */
 export type ErreurApi = {
   code: string
   message: string
+  /** Le message de chaque champ à corriger, quand la demande en a plusieurs. */
+  champs?: Record<string, string>
 }
 
 /** Les refus absents de cette liste viennent d'une demande à corriger : 400. */
@@ -26,9 +28,9 @@ export function routeInconnue(c: Context) {
  * journal du serveur, et le client ne reçoit aucun détail technique.
  */
 export function gererErreur(erreur: Error, c: Context) {
-  if (erreur instanceof CommandeRefusee) {
-    const { code, message } = erreur
-    return c.json<ErreurApi>({ code, message }, STATUTS[code] ?? 400)
+  if (erreur instanceof Refus) {
+    const { code, message, champs } = erreur
+    return c.json<ErreurApi>({ code, message, champs }, STATUTS[code] ?? 400)
   }
   if (erreur instanceof HTTPException) {
     return c.json<ErreurApi>({ code: 'REQUETE_REFUSEE', message: erreur.message }, erreur.status)
