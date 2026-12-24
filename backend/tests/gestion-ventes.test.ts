@@ -4,6 +4,7 @@ import { creerApp } from '../src/app.ts'
 import { migrer } from '../src/base/migrer.ts'
 import { empreinteMotDePasse } from '../src/services/mot-de-passe.ts'
 import { ouvrirSession } from '../src/services/session.ts'
+import { creerVente } from './creer-vente.ts'
 
 const MOT_DE_PASSE = 'k7mp-x4qd-9wtr-h2nb'
 const EMPREINTE = empreinteMotDePasse(MOT_DE_PASSE)
@@ -39,7 +40,8 @@ afterAll(async () => {
   await base.close()
 })
 
-const app = () => creerApp({ base, maintenant: () => MAINTENANT, empreinteMotDePasse: EMPREINTE })
+const app = (maintenant = MAINTENANT) =>
+  creerApp({ base, maintenant: () => maintenant, empreinteMotDePasse: EMPREINTE })
 
 const envoyerTexte = (body: string, headers: Record<string, string> = { Cookie }) =>
   app().request('/api/gestion/ventes', { method: 'POST', headers, body })
@@ -173,5 +175,111 @@ describe('POST /api/gestion/ventes', () => {
   it('R14 : demande une session', async () => {
     expect((await envoyerTexte(JSON.stringify(VENTE), {})).status).toBe(401)
     expect(await lire('vente')).toEqual([])
+  })
+})
+
+/** GET /api/gestion/ventes, ou une action sur une vente : `POST /1/ouverture`. */
+const agir = (action = 'GET ', maintenant?: Date) => {
+  const [method, chemin] = action.split(' ')
+  return app(maintenant).request(`/api/gestion/ventes${chemin}`, { method, headers: { Cookie } })
+}
+
+const etats = async () => (await lire('vente')).map((vente) => (vente as { etat: string }).etat)
+
+const LIMITE = new Date('2027-01-06T20:00:00-10:00')
+const JUSTE_AVANT = new Date(LIMITE.getTime() - 1000)
+
+describe('GET /api/gestion/ventes', () => {
+  it('donne toutes les ventes, la plus récente en premier', async () => {
+    await creerVente(base, { plat: 'Poulet citron', etat: 'fermee', restantes: 0 })
+    await envoyer({ ...VENTE, dateVente: '2027-01-15' })
+    await creerVente(base, { plat: 'Thon grillé' })
+
+    const ventes = (await (await agir()).json()) as unknown[]
+
+    expect(ventes).toMatchObject([
+      { id: 2, dateVente: '2027-01-15', etat: 'preparee', partsRestantes: 20 },
+      { id: 3, plat: 'Thon grillé', etat: 'ouverte', partsRestantes: 12 },
+      { id: 1, plat: 'Poulet citron', etat: 'fermee', partsRestantes: 0 },
+    ])
+    expect(ventes[1]).toEqual({
+      id: 3,
+      plat: 'Thon grillé',
+      dateVente: '2027-01-08',
+      dateLimite: '2027-01-07T06:00:00.000Z',
+      limitePassee: false,
+      etat: 'ouverte',
+      partsTotal: 20,
+      partsRestantes: 12,
+      livraison: { fraisXpf: 100, offerteDes: 3 },
+      formules: [
+        { id: 5, nom: 'avec riz', prixXpf: 1000 },
+        { id: 6, nom: 'sans riz', prixXpf: 1300 },
+      ],
+    })
+  })
+
+  it('R04 : dit si la date limite est passée, à l’heure du serveur', async () => {
+    await creerVente(base)
+
+    expect(await (await agir('GET ', JUSTE_AVANT)).json()).toMatchObject([{ limitePassee: false }])
+    expect(await (await agir('GET ', LIMITE)).json()).toMatchObject([{ limitePassee: true }])
+  })
+})
+
+describe('Ouvrir, fermer et supprimer une vente', () => {
+  it('R05 : ouvre une vente aux clients, puis la ferme, et un renvoi ne change rien', async () => {
+    await envoyer(VENTE)
+
+    for (const [action, etat, statutClient] of [
+      ['POST /1/ouverture', 'ouverte', 200],
+      ['POST /1/fermeture', 'fermee', 404],
+    ] as const) {
+      for (const reponse of [await agir(action), await agir(action)]) {
+        expect(reponse.status).toBe(200)
+        expect(await reponse.json()).toMatchObject([{ id: 1, etat }])
+      }
+      expect((await app().request('/api/vente')).status).toBe(statutClient)
+    }
+  })
+
+  it.each(['preparee', 'fermee'])('R04 : ouvre une vente %s jusqu’à sa date limite', async (etat) => {
+    await creerVente(base, { etat })
+
+    const tropTard = await agir('POST /1/ouverture', LIMITE)
+    expect(tropTard.status).toBe(409)
+    expect(await tropTard.json()).toMatchObject({ code: 'DATE_LIMITE_PASSEE' })
+    expect(await etats()).toEqual([etat])
+
+    expect((await agir('POST /1/ouverture', JUSTE_AVANT)).status).toBe(200)
+    expect(await etats()).toEqual(['ouverte'])
+  })
+
+  it('supprime une vente préparée avec ses formules', async () => {
+    await envoyer(VENTE)
+
+    const reponse = await agir('DELETE /1')
+
+    expect(reponse.status).toBe(200)
+    expect(await reponse.json()).toEqual([])
+    expect(await lire('formule')).toEqual([])
+  })
+
+  it.each([
+    ['R05 : ouvrir une deuxième vente', 'POST /2/ouverture', 409, 'VENTE_DEJA_OUVERTE'],
+    ['fermer une vente jamais ouverte', 'POST /2/fermeture', 409, 'VENTE_PAS_OUVERTE'],
+    ['supprimer une vente ouverte', 'DELETE /1', 409, 'SUPPRESSION_IMPOSSIBLE'],
+    ['supprimer une vente fermée', 'DELETE /3', 409, 'SUPPRESSION_IMPOSSIBLE'],
+    ['ouvrir une vente inconnue', 'POST /99/ouverture', 404, 'VENTE_INCONNUE'],
+    ['fermer un numéro abîmé', 'POST /1abc/fermeture', 404, 'VENTE_INCONNUE'],
+    ['supprimer un numéro abîmé', 'DELETE /-1', 404, 'VENTE_INCONNUE'],
+  ])('refuse : %s', async (_cas, action, statut, code) => {
+    for (const etat of ['ouverte', 'preparee', 'fermee']) await creerVente(base, { etat })
+
+    const reponse = await agir(action)
+
+    expect(reponse.status).toBe(statut)
+    expect(await reponse.json()).toEqual({ code, message: expect.any(String) })
+    expect(await etats()).toEqual(['ouverte', 'preparee', 'fermee'])
   })
 })

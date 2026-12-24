@@ -4,6 +4,7 @@ import type { Base } from '../src/base/base.ts'
 import { migrer } from '../src/base/migrer.ts'
 import { annulerCommande } from '../src/services/annulation.ts'
 import { enregistrerCommande } from '../src/services/commande.ts'
+import { fermerVente, ouvrirVente } from '../src/services/etat-vente.ts'
 import { creerVente } from './creer-vente.ts'
 import { ouvrirPostgres } from './postgres-complet.ts'
 
@@ -175,5 +176,40 @@ describe.skipIf(!adresse && !process.env.CI)('Des commandes au même instant', (
        FROM vente v JOIN commande c ON c.vente_id = v.id`,
     )
     expect(rows).toEqual([{ restantes: 0, etat: 'enregistree' }])
+  }, 30_000)
+
+  const MIDI = new Date('2027-01-06T12:00:00-10:00')
+
+  it('R05 : deux ventes ouvertes au même instant, une seule passe', async () => {
+    for (let i = 0; i < 2; i++) await creerVente(base, { etat: 'preparee' })
+
+    const resultats = await lancerEnsemble([
+      () => ouvrirVente(base, 1, MIDI),
+      () => ouvrirVente(base, 2, MIDI),
+    ])
+
+    const refus = resultats.filter((resultat) => resultat.status === 'rejected')
+    expect(refus).toMatchObject([{ reason: { code: 'VENTE_DEJA_OUVERTE' } }])
+    const { rows } = await base.query('SELECT etat FROM vente ORDER BY etat')
+    expect(rows).toEqual([{ etat: 'ouverte' }, { etat: 'preparee' }])
+  }, 30_000)
+
+  it('R04 : 10 commandes pendant que la vente ferme, toutes acceptées avant ou refusées après', async () => {
+    await creerVente(base, { restantes: 20 })
+
+    // Sans bloquer la vente : la fermeture arrive au milieu des commandes.
+    const commandes = Array.from({ length: 10 }, () => commander())
+    const fermeture = fermerVente(base, 1, MIDI)
+    const resultats = await Promise.allSettled([...commandes, fermeture])
+
+    expect(resultats.pop()!.status).toBe('fulfilled')
+    const refus = resultats.filter((resultat) => resultat.status === 'rejected')
+    for (const { reason } of refus) expect(reason).toMatchObject({ code: 'AUCUNE_VENTE' })
+    const { rows } = await base.query(
+      `SELECT etat, parts_restantes AS restantes,
+              (SELECT count(*)::int FROM commande) AS enregistrees FROM vente`,
+    )
+    const acceptees = 10 - refus.length
+    expect(rows).toEqual([{ etat: 'fermee', restantes: 20 - acceptees, enregistrees: acceptees }])
   }, 30_000)
 })
