@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
 import { envoyerCommande, lireVente, type CommandeEnregistree, type Lecture } from './api.ts'
 import sauce from './assets/sauce.webp'
 import { Cadre } from './Cadre.tsx'
@@ -126,7 +126,7 @@ function FicheVente({ vente, actualiser }: { vente: Vente; actualiser: () => voi
 
   // Après un changement d'étape, le titre reçoit le focus : un lecteur d'écran
   // annonce la nouvelle étape, et le clavier repart du haut.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!aAnnoncer.current) return
     aAnnoncer.current = false
     titre.current?.focus()
