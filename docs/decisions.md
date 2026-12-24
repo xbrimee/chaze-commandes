@@ -92,7 +92,7 @@ L'équipe est petite : elle partage un mot de passe, que `npm run mot-de-passe` 
 
 SHA-256 est rapide, ce qui serait une faute avec un mot de passe choisi : un voleur de l'empreinte essaierait les mots de passe courants. Ici, il n'y a rien à essayer en premier.
 
-Une fois connecté, l'appareil reçoit un jeton de 256 bits, valable 30 jours. La base n'en garde qu'une empreinte, calculée avec celle du mot de passe. Changer le mot de passe ferme donc toutes les sessions, par exemple si un téléphone est perdu.
+Une fois connecté, l'appareil reçoit un jeton de 256 bits, valable 30 jours. La base n'en garde qu'une empreinte, calculée avec celle du mot de passe. Changer le mot de passe ferme donc toutes les sessions, par exemple si un téléphone est perdu. Un ancien mot de passe ne se remet jamais en service : le téléphone perdu l'a peut-être retenu, et ses sessions de moins de 30 jours marcheraient de nouveau. On en tire toujours un nouveau.
 
 Accepté : on ne choisit pas le mot de passe, et on ne sait pas qui, dans l'équipe, a fait une action.
 

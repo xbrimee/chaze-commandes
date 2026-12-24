@@ -30,7 +30,7 @@ L'API met la base de développement à jour à son démarrage. Cette base, dans 
 
 `npm run exemple` ouvre une vente fictive (« Porc au caramel », 20 parts, avec ou sans riz, livraison à 100 F offerte dès 3 parts). Ses commandes ferment dans 7 jours à 20 h, heure de Tahiti. La relancer ferme la vente ouverte et en ouvre une nouvelle.
 
-`npm run mot-de-passe` affiche une seule fois un nouveau mot de passe, et la ligne `GESTION_EMPREINTE` à mettre dans `backend/.env`. Ce fichier reste sur l'ordinateur : git l'ignore. Changer cette ligne déconnecte tous les appareils (D15).
+`npm run mot-de-passe` affiche une seule fois un nouveau mot de passe, et la ligne `GESTION_EMPREINTE` à mettre dans `backend/.env`. Ce fichier reste sur l'ordinateur : git l'ignore. Changer cette ligne déconnecte tous les appareils. Ne jamais remettre une ancienne ligne : en tirer une nouvelle (D15).
 
 Pour repartir d'une base de développement vide, arrêter l'API, supprimer le dossier `donnees/`, puis relancer `npm run dev`.
 
