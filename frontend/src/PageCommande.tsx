@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Annulation } from './Annulation.tsx'
 import { lireCommande, type CommandeVue, type LectureCommande } from './api.ts'
 import { Cadre } from './Cadre.tsx'
 import { aPayer, prix } from './format.ts'
@@ -9,7 +10,7 @@ const ETATS: Record<CommandeVue['etat'], string> = {
   enregistree: 'Votre commande est enregistrée.',
   prete: 'Votre commande est prête.',
   remise: 'Votre commande vous a été remise.',
-  annulee: 'Cette commande est annulée : vous n’avez rien à payer.',
+  annulee: 'Commande annulée : vos parts sont rendues, vous n’avez rien à payer.',
 }
 
 /** R11 : le retrait est gratuit, une livraison donne ses frais enregistrés (R18). */
@@ -43,8 +44,8 @@ export function PageCommande({ jeton }: { jeton: string }) {
     }
   }, [jeton, essai])
 
-  // Après « Réessayer », le titre du résultat reçoit le focus : un lecteur d'écran
-  // l'annonce. Au premier chargement, le focus ne bouge pas.
+  // Après « Réessayer » ou une annulation, le titre reçoit le focus : un lecteur
+  // d'écran l'annonce. Au premier chargement, le focus ne bouge pas.
   useEffect(() => {
     if (!lecture || !aAnnoncer.current) return
     aAnnoncer.current = false
@@ -55,6 +56,17 @@ export function PageCommande({ jeton }: { jeton: string }) {
     aAnnoncer.current = true
     setLecture(null)
     setEssai((n) => n + 1)
+  }
+
+  function annulee(commande: CommandeVue) {
+    aAnnoncer.current = true
+    setLecture({ etat: 'commande', commande })
+  }
+
+  /** Sans réseau, la commande déjà affichée reste à l'écran. */
+  async function relire() {
+    const resultat = await lireCommande(jeton)
+    if (resultat.etat === 'commande') setLecture(resultat)
   }
 
   if (!lecture) {
@@ -97,7 +109,7 @@ export function PageCommande({ jeton }: { jeton: string }) {
     <Cadre>
       <div className="texte avec-panneau">
         <h1 ref={titre} tabIndex={-1} className="titre">{commande.vente.plat}</h1>
-        <p>{ETATS[commande.etat]}</p>
+        <p role="status">{ETATS[commande.etat]}</p>
       </div>
       <Recu
         dateVente={commande.vente.dateVente}
@@ -105,7 +117,9 @@ export function PageCommande({ jeton }: { jeton: string }) {
         remise={remiseDe(commande)}
         libelleTotal={libelleTotal(commande)}
         totalXpf={commande.totalXpf}
-      />
+      >
+        <Annulation commande={commande} annulee={annulee} relire={() => void relire()} />
+      </Recu>
     </Cadre>
   )
 }

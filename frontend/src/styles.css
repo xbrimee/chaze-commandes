@@ -550,6 +550,29 @@ fieldset {
   font-style: italic;
 }
 
+/* L'annulation, sous le total : le bouton, puis la question et ses deux réponses. */
+.annulation {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--filet);
+}
+
+.annulation .bouton {
+  margin-top: 0;
+}
+
+.annulation .bouton[aria-disabled='true'] {
+  color: var(--cendre);
+  cursor: default;
+}
+
+.choix {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
 /* Au doigt, de quoi viser sans se tromper. */
 @media (pointer: coarse) {
   .retour {

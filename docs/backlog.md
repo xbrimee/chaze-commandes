@@ -22,7 +22,7 @@ Les tâches sont dans l'ordre où elles seront faites. Chacune devient une issue
 - [x] Page de la vente
 - [x] Formulaire de commande
 - [x] Confirmation, et page quand les commandes sont fermées
-- [ ] Annuler sa commande depuis le lien de confirmation (R12, R19)
+- [x] Annuler sa commande depuis le lien de confirmation (R12, R19)
 
 ## Itération 4 : l'espace de gestion
 
