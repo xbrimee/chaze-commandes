@@ -105,11 +105,10 @@ export async function annulerCommande(
 export type Session = 'ouverte' | 'fermee' | 'erreur'
 
 /** Dit si cet appareil est connecté à la gestion. Le cookie, lui, reste invisible (D15). */
-export async function lireSession(): Promise<Session> {
+export async function lireSession(delaiMs?: number): Promise<Session> {
   try {
-    const reponse = await fetch('/api/gestion/session')
+    const { reponse, corps } = await demander('/api/gestion/session', {}, delaiMs)
     if (reponse.status === 401) return 'fermee'
-    const corps: unknown = await reponse.json()
     return reponse.ok && estObjet(corps) && corps.connecte === true ? 'ouverte' : 'erreur'
   } catch {
     return 'erreur'
@@ -137,15 +136,8 @@ const enJson = (corps: unknown) => ({
   body: JSON.stringify(corps),
 })
 
-/**
- * Un POST vers l'API : la réponse reçue, un refus avec son message, ou une erreur.
- * Au-delà de delaiMs, réponse comprise, l'envoi est abandonné et compte comme une erreur.
- */
-async function poster(
-  adresse: string,
-  options: RequestInit,
-  delaiMs = 15_000,
-): Promise<{ etat: 'recue'; corps: unknown } | Refus | { etat: 'erreur' }> {
+/** Interroge l'API. Au-delà de delaiMs, réponse comprise, la demande est abandonnée et lève une erreur. */
+async function demander(adresse: string, options: RequestInit, delaiMs = 15_000) {
   // AbortController et setTimeout plutôt qu'AbortSignal.timeout, absent avant iOS 16.
   const abandon = new AbortController()
   let minuterie: ReturnType<typeof setTimeout> | undefined
@@ -156,10 +148,24 @@ async function poster(
     }, delaiMs)
   })
   try {
-    const envoi = fetch(adresse, { ...options, method: 'POST', signal: abandon.signal })
+    const envoi = fetch(adresse, { ...options, signal: abandon.signal })
     // Le délai couvre l'arrivée de la réponse et la lecture de son corps.
     const reponse = await Promise.race([envoi, delai])
     const corps: unknown = await Promise.race([reponse.json(), delai])
+    return { reponse, corps }
+  } finally {
+    clearTimeout(minuterie)
+  }
+}
+
+/** Un POST vers l'API : la réponse reçue, un refus avec son message, ou une erreur. */
+async function poster(
+  adresse: string,
+  options: RequestInit,
+  delaiMs?: number,
+): Promise<{ etat: 'recue'; corps: unknown } | Refus | { etat: 'erreur' }> {
+  try {
+    const { reponse, corps } = await demander(adresse, { ...options, method: 'POST' }, delaiMs)
     if (reponse.ok) return { etat: 'recue', corps }
     if (reponse.status < 500 && estObjet(corps)) {
       const { code, message } = corps
@@ -170,8 +176,6 @@ async function poster(
     return { etat: 'erreur' }
   } catch {
     return { etat: 'erreur' }
-  } finally {
-    clearTimeout(minuterie)
   }
 }
 
