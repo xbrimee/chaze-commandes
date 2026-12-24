@@ -124,7 +124,7 @@ describe('Les adresses sous /api/gestion/', () => {
     expect(await apres.json()).toEqual(REFUS)
   })
 
-  it.each(['', 'session_gestion=', 'session_gestion=inventé', 'autre=1'])(
+  it.each(['', 'session_gestion=', 'session_gestion=invente', 'autre=1'])(
     'R14 : refusent le cookie « %s »',
     async (cookie) => {
       const reponse = await voirSession(cookie)
@@ -133,6 +133,13 @@ describe('Les adresses sous /api/gestion/', () => {
       expect(await reponse.json()).toEqual(REFUS)
     },
   )
+
+  it('R14 : sans mot de passe configuré, refusent sans lire la base', async () => {
+    const lire = vi.spyOn(base, 'query')
+
+    expect((await voirSession('session_gestion=invente', { empreinte: '' })).status).toBe(401)
+    expect(lire).not.toHaveBeenCalled()
+  })
 
   it('R14 : sont protégées d’office, même inconnues ou ajoutées plus tard', async () => {
     const cookie = await ouvrir()

@@ -38,6 +38,8 @@ export async function sessionValable(
   empreinteMotDePasse: string,
   maintenant: Date,
 ) {
+  // La gestion n'est pas configurée : inutile de lire la base que les clients utilisent.
+  if (!empreinteMotDePasse) return false
   const session = await trouverSession(connexion, empreinteJeton(jeton, empreinteMotDePasse))
   return session !== null && maintenant < session.expireLe
 }

@@ -471,6 +471,23 @@ fieldset {
   box-shadow: 0 1px 0 #eaa78c;
 }
 
+/* La connexion à la gestion : un seul champ, le bouton reste dessous, même sur un téléphone. */
+.connexion .champ {
+  margin-top: 0;
+}
+
+.connexion .suite {
+  position: static;
+}
+
+.montrer {
+  padding: 10px 0;
+  font-size: 14.5px;
+  color: var(--cendre);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 /* En couleurs forcées, le point du choix coché garde une couleur du système. */
 @media (forced-colors: active) {
   .option input:checked {
