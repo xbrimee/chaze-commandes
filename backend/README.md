@@ -40,6 +40,7 @@ Les tests de `simultane.test.ts` demandent un PostgreSQL complet, dont l'adresse
 | `GET /api/vente` | la vente ouverte, ou un 404 `AUCUNE_VENTE` |
 | `POST /api/commandes` | 201 avec le jeton du lien, les lignes, les frais de livraison et le total, ou un refus |
 | `GET /api/commandes/:jeton` | la commande de ce lien, sans les données du client, ou un 404 `COMMANDE_INCONNUE` |
+| `POST /api/commandes/:jeton/annulation` | la commande annulée, comme la route précédente, ses parts rendues ; la même réponse si elle l'était déjà ; sinon un 404 ou un refus |
 
 Exemple de réponse de `GET /api/vente` :
 
@@ -88,6 +89,7 @@ Réponse : 2 parts livrées, la livraison n'est pas encore offerte. Le jeton ser
 | demande à corriger | 400 | `DEMANDE_INVALIDE`, `LIEU_MANQUANT`, `COMMANDE_VIDE`, `QUANTITE_INVALIDE`, `FORMULE_INCONNUE`, `FORMULE_EN_DOUBLE` |
 | aucune vente ouverte | 404 | `AUCUNE_VENTE` |
 | limite passée, ou pas assez de parts | 409 | `COMMANDES_FERMEES`, `PARTS_INSUFFISANTES` |
+| annulation après la limite ou la fermeture, ou commande déjà prête ou remise | 409 | `ANNULATION_FERMEE`, `ANNULATION_IMPOSSIBLE` |
 
 Exemple de réponse de `GET /api/commandes/9b2e6f1c-7d4a-4e8b-a3c5-1f0d2e3b4c5a`. Elle ne contient ni le nom, ni le téléphone, ni l'endroit de dépose (R14), et garde les prix et les frais de la commande (R18). `etat` vaut `enregistree`, `prete`, `remise` ou `annulee`.
 

@@ -258,3 +258,69 @@ describe('GET /api/commandes/:jeton', () => {
     },
   )
 })
+
+describe('POST /api/commandes/:jeton/annulation', () => {
+  const annuler = (jeton: string, heure = '2027-01-06T12:00:00-10:00') =>
+    creerApp({ base, maintenant: () => new Date(heure) }).request(
+      `/api/commandes/${jeton}/annulation`,
+      { method: 'POST' },
+    )
+
+  async function commander() {
+    const reponse = await envoyer({ remise: 'fare', lieuDepose: 'Devant le magasin' })
+    return ((await reponse.json()) as { jeton: string }).jeton
+  }
+
+  it('R12 : annule la commande et la renvoie, sans les données du client (R14)', async () => {
+    await creerVente(base)
+    const jeton = await commander()
+
+    const reponse = await annuler(jeton)
+
+    expect(reponse.status).toBe(200)
+    expect(reponse.headers.get('Cache-Control')).toBe('no-store')
+    const texte = await reponse.text()
+    expect(JSON.parse(texte)).toMatchObject({ jeton, etat: 'annulee', totalXpf: 2100 })
+    expect(texte).not.toMatch(/Client Exemple|87000000|Devant le magasin/)
+  })
+
+  it('R19 : répond 409 après la date limite', async () => {
+    await creerVente(base)
+    const jeton = await commander()
+
+    const reponse = await annuler(jeton, '2027-01-06T20:00:00-10:00')
+
+    expect(reponse.status).toBe(409)
+    expect(await reponse.json()).toEqual({
+      code: 'ANNULATION_FERMEE',
+      message: 'Les commandes sont fermées : celle-ci ne peut plus être annulée.',
+    })
+  })
+
+  it('répond 409 pour une commande déjà prête', async () => {
+    await creerVente(base)
+    const jeton = await commander()
+    await base.exec(`UPDATE commande SET etat = 'prete'`)
+
+    const reponse = await annuler(jeton)
+
+    expect(reponse.status).toBe(409)
+    expect(await reponse.json()).toEqual({
+      code: 'ANNULATION_IMPOSSIBLE',
+      message: 'Cette commande est déjà prête : elle ne peut plus être annulée.',
+    })
+  })
+
+  it.each([randomUUID(), 'abc'])(
+    'répond 404 au jeton inconnu ou mal formé « %s »',
+    async (jeton) => {
+      await creerVente(base)
+      await commander()
+
+      const reponse = await annuler(jeton)
+
+      expect(reponse.status).toBe(404)
+      expect(await reponse.json()).toMatchObject({ code: 'COMMANDE_INCONNUE' })
+    },
+  )
+})
