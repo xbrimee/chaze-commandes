@@ -7,8 +7,8 @@ Ce tableau relie chaque règle à la tâche qui la réalise et au test qui la v�
 | R01 | un seul plat par vente | haute | #6 | `base.test.ts` |
 | R02 | nombre de parts fixé | haute | #6, #56 | `base.test.ts`, `gestion-ventes.test.ts` |
 | R03 | formules et prix | haute | #6, #23, #56 | `base.test.ts`, `page-vente.test.tsx`, `gestion-ventes.test.ts` |
-| R04 | date limite | haute | #7, #9, #23, #28, #56 | `vente.test.ts`, `enregistrement.test.ts`, `format.test.ts`, `page-vente.test.tsx`, `gestion-ventes.test.ts` |
-| R05 | une seule vente ouverte | moyenne | #7 | `base.test.ts` |
+| R04 | date limite | haute | #7, #9, #23, #28, #56 | `vente.test.ts`, `enregistrement.test.ts`, `format.test.ts`, `page-vente.test.tsx`, `gestion-ventes.test.ts`, `simultane.test.ts` |
+| R05 | une seule vente ouverte | moyenne | #7, #56 | `base.test.ts`, `gestion-ventes.test.ts`, `simultane.test.ts` |
 | R06 | au moins une part | haute | #8, #28 | `commande.test.ts`, `panier.test.ts`, `commande.test.ts` (frontend), `page-vente.test.tsx` |
 | R07 | refus en entier | haute | #9, #28 | `enregistrement.test.ts`, `panier.test.ts`, `api.test.ts`, `page-vente.test.tsx` |
 | R08 | jamais sous zéro | haute | #6, #10, #44 | `base.test.ts`, `simultane.test.ts`, `annulation.test.ts` |

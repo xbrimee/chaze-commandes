@@ -72,6 +72,19 @@ Une ligne porte aussi `vente_id` : la base vérifie ainsi que la commande et la 
 
 Une `SESSION_GESTION` est un appareil connecté à l'espace de gestion. Elle n'est liée à aucune autre table, et ne contient qu'une empreinte et une date de fin (D15).
 
+## La vie d'une vente
+
+```mermaid
+stateDiagram-v2
+  [*] --> preparee : créée avec ses formules
+  preparee --> [*] : supprimée
+  preparee --> ouverte : visible des clients
+  ouverte --> fermee : retirée du site, commandes gardées
+  fermee --> ouverte : rouverte avant la date limite
+```
+
+Une seule vente est ouverte à la fois (R05). Ouvrir, fermer ou supprimer verrouille d'abord toutes les ventes : de deux ouvertures au même instant, la deuxième voit la première et est refusée. Une commande en cours finit avant la fermeture, ou la trouve faite et est refusée.
+
 ## La vie d'une commande
 
 ```mermaid
