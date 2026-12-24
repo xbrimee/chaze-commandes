@@ -175,7 +175,8 @@ describe('POST /api/commandes', () => {
 })
 
 describe('GET /api/commandes/:jeton', () => {
-  const revoir = (jeton: string) => creerApp({ base }).request(`/api/commandes/${jeton}`)
+  const revoir = (jeton: string, heure = '2027-01-06T12:00:00-10:00') =>
+    creerApp({ base, maintenant: () => new Date(heure) }).request(`/api/commandes/${jeton}`)
 
   async function commander(valeurs: Record<string, unknown> = {}) {
     const { jeton } = (await (await envoyer(valeurs)).json()) as { jeton: string }
@@ -204,6 +205,7 @@ describe('GET /api/commandes/:jeton', () => {
       lignes: [{ formuleId: 1, nom: 'avec riz', quantite: 2, prixUnitaireXpf: 1000 }],
       fraisLivraisonXpf: 100,
       totalXpf: 2100,
+      annulable: true,
       vente: {
         plat: 'Porc au caramel',
         dateVente: '2027-01-08',
@@ -240,6 +242,26 @@ describe('GET /api/commandes/:jeton', () => {
       fraisLivraisonXpf: 100,
       totalXpf: 2100,
     })
+  })
+
+  // La page montre le bouton selon ce champ : il doit dire la même chose que l'annulation.
+  it.each([
+    ['à 19 h 59', '19:59:59', '', true],
+    ['à 20 h 00', '20:00:00', '', false],
+    ['d’une vente déjà fermée', '12:00:00', `UPDATE vente SET etat = 'fermee'`, false],
+    ['prête', '12:00:00', `UPDATE commande SET etat = 'prete'`, false],
+    ['remise', '12:00:00', `UPDATE commande SET etat = 'remise'`, false],
+  ])('R19 : dit si une commande %s est annulable', async (_cas, heure, changement, annulable) => {
+    await creerVente(base)
+    const jeton = await commander()
+    await base.exec(changement)
+    const instant = `2027-01-06T${heure}-10:00`
+
+    expect(await (await revoir(jeton, instant)).json()).toMatchObject({ annulable })
+
+    const app = creerApp({ base, maintenant: () => new Date(instant) })
+    const reponse = await app.request(`/api/commandes/${jeton}/annulation`, { method: 'POST' })
+    expect(reponse.status).toBe(annulable ? 200 : 409)
   })
 
   it.each([randomUUID(), 'abc', encodeURIComponent("' OR 1=1 --")])(
@@ -280,7 +302,12 @@ describe('POST /api/commandes/:jeton/annulation', () => {
     expect(reponse.status).toBe(200)
     expect(reponse.headers.get('Cache-Control')).toBe('no-store')
     const texte = await reponse.text()
-    expect(JSON.parse(texte)).toMatchObject({ jeton, etat: 'annulee', totalXpf: 2100 })
+    expect(JSON.parse(texte)).toMatchObject({
+      jeton,
+      etat: 'annulee',
+      totalXpf: 2100,
+      annulable: false,
+    })
     expect(texte).not.toMatch(/Client Exemple|87000000|Devant le magasin/)
   })
 
