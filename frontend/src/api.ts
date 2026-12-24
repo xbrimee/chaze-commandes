@@ -35,6 +35,8 @@ export type CommandeVue = {
   lignes: { formuleId: number; nom: string; quantite: number; prixUnitaireXpf: number }[]
   fraisLivraisonXpf: number
   totalXpf: number
+  /** Calculé par le serveur : l'heure du téléphone peut être fausse (R19). */
+  annulable: boolean
   vente: { plat: string; dateVente: string; dateLimite: string }
 }
 
@@ -60,18 +62,59 @@ export async function lireCommande(jeton: string): Promise<LectureCommande> {
   }
 }
 
+type Refus = { etat: 'refusee'; code: string; message: string }
+
 export type Envoi =
   | { etat: 'enregistree'; commande: CommandeEnregistree }
-  | { etat: 'refusee'; code: string; message: string }
+  | Refus
   | { etat: 'erreur' }
 
 /**
  * Envoie la commande. Un refus du serveur garde son message, fait pour le client.
  * Sans réseau ou en cas de panne, la commande a pu partir ou non : le client
  * réessaie avec la même clé, et le serveur ne l'enregistre qu'une fois (R17).
+ */
+export async function envoyerCommande(demande: Demande, delaiMs?: number): Promise<Envoi> {
+  const options = {
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(demande),
+  }
+  const envoi = await poster('/api/commandes', options, delaiMs)
+  if (envoi.etat !== 'recue') return envoi
+  return estCommande(envoi.corps)
+    ? { etat: 'enregistree', commande: envoi.corps }
+    : { etat: 'erreur' }
+}
+
+export type ResultatAnnulation =
+  | { etat: 'annulee'; commande: CommandeVue }
+  | Refus
+  | { etat: 'erreur' }
+
+/**
+ * Annule la commande d'un lien (R19). Après une erreur, elle est peut-être déjà
+ * annulée : le client réessaie sans risque, ses parts ne sont rendues qu'une fois (R12).
+ */
+export async function annulerCommande(
+  jeton: string,
+  delaiMs?: number,
+): Promise<ResultatAnnulation> {
+  const envoi = await poster(`/api/commandes/${jeton}/annulation`, {}, delaiMs)
+  if (envoi.etat !== 'recue') return envoi
+  return estCommandeVue(envoi.corps) && envoi.corps.etat === 'annulee'
+    ? { etat: 'annulee', commande: envoi.corps }
+    : { etat: 'erreur' }
+}
+
+/**
+ * Un POST vers l'API : la réponse reçue, un refus avec son message, ou une erreur.
  * Au-delà de delaiMs, réponse comprise, l'envoi est abandonné et compte comme une erreur.
  */
-export async function envoyerCommande(demande: Demande, delaiMs = 15_000): Promise<Envoi> {
+async function poster(
+  adresse: string,
+  options: RequestInit,
+  delaiMs = 15_000,
+): Promise<{ etat: 'recue'; corps: unknown } | Refus | { etat: 'erreur' }> {
   // AbortController et setTimeout plutôt qu'AbortSignal.timeout, absent avant iOS 16.
   const abandon = new AbortController()
   let minuterie: ReturnType<typeof setTimeout> | undefined
@@ -82,18 +125,11 @@ export async function envoyerCommande(demande: Demande, delaiMs = 15_000): Promi
     }, delaiMs)
   })
   try {
-    const envoi = fetch('/api/commandes', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(demande),
-      signal: abandon.signal,
-    })
+    const envoi = fetch(adresse, { ...options, method: 'POST', signal: abandon.signal })
     // Le délai couvre l'arrivée de la réponse et la lecture de son corps.
     const reponse = await Promise.race([envoi, delai])
     const corps: unknown = await Promise.race([reponse.json(), delai])
-    if (reponse.ok) {
-      return estCommande(corps) ? { etat: 'enregistree', commande: corps } : { etat: 'erreur' }
-    }
+    if (reponse.ok) return { etat: 'recue', corps }
     if (reponse.status < 500 && estObjet(corps)) {
       const { code, message } = corps
       if (typeof code === 'string' && typeof message === 'string') {
@@ -166,6 +202,7 @@ function estCommandeVue(corps: unknown): corps is CommandeVue {
     typeof corps.jeton === 'string' &&
     ETATS.has(corps.etat as string) &&
     REMISES.has(corps.remise as string) &&
+    typeof corps.annulable === 'boolean' &&
     estEntier(corps.fraisLivraisonXpf) &&
     estEntier(corps.totalXpf) &&
     typeof vente.plat === 'string' &&

@@ -54,18 +54,23 @@ export type CommandeVue = {
   vente: { plat: string; dateVente: string; dateLimite: Date }
 }
 
-/** La commande de ce jeton, ou null. Les prix et les frais sont ceux de la commande (R18). */
+/**
+ * La commande de ce jeton et l'état de sa vente, ou null. Les prix et les frais
+ * sont ceux de la commande (R18).
+ */
 export async function lireCommande(
   connexion: Connexion,
   jeton: string,
-): Promise<CommandeVue | null> {
+): Promise<(CommandeVue & { etatVente: string }) | null> {
   // Les colonnes sont choisies une à une : les données du client restent en base (R14).
   const { rows } = await connexion.query<
-    Omit<CommandeVue, 'lignes' | 'vente'> & CommandeVue['vente'] & { id: number }
+    Omit<CommandeVue, 'lignes' | 'vente'> &
+      CommandeVue['vente'] & { id: number; etatVente: string }
   >(
     `SELECT c.id, c.jeton, c.etat, c.remise, c.frais_livraison_xpf AS "fraisLivraisonXpf",
             c.total_xpf AS "totalXpf", v.plat, v.date_vente::text AS "dateVente",
-            v.date_limite AS "dateLimite"
+            v.date_limite AS "dateLimite",
+            v.etat AS "etatVente"
      FROM commande c JOIN vente v ON v.id = c.vente_id
      WHERE c.jeton = $1`,
     [jeton],

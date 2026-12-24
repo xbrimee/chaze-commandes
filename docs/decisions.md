@@ -82,4 +82,6 @@ Après l'envoi, le client reçoit un lien à garder pour revoir sa commande, et 
 
 Le client annule sa commande depuis son lien, jusqu'à la date limite (R19). Le jeton suffit : il ne se devine pas (D13). Les parts rendues reviennent à la vente, qui rouvre si elle était complète. L'annulation verrouille la commande : une deuxième annulation, au même instant ou après une coupure, la trouve déjà annulée et reçoit la même réponse, sans rendre les parts une deuxième fois (R12). Un renvoi après la limite retrouve donc aussi l'annulation.
 
+L'heure qui compte est celle où la demande arrive au serveur, comme pour une commande (R04) : un client qui annule juste avant la limite n'est pas refusé parce que sa demande a attendu son tour. Le serveur dit aussi à la page si la commande est encore annulable. La page ne peut pas le calculer : l'heure du téléphone peut être fausse, et la gestion peut fermer la vente avant la limite.
+
 Accepté : quelqu'un à qui le client a transmis son lien peut annuler à sa place. Écarté : redemander le téléphone avant d'annuler. Une étape de plus pour chaque client, contre un risque faible, que le client choisit en partageant son lien.

@@ -91,7 +91,7 @@ Réponse : 2 parts livrées, la livraison n'est pas encore offerte. Le jeton ser
 | limite passée, ou pas assez de parts | 409 | `COMMANDES_FERMEES`, `PARTS_INSUFFISANTES` |
 | annulation après la limite ou la fermeture, ou commande déjà prête ou remise | 409 | `ANNULATION_FERMEE`, `ANNULATION_IMPOSSIBLE` |
 
-Exemple de réponse de `GET /api/commandes/9b2e6f1c-7d4a-4e8b-a3c5-1f0d2e3b4c5a`. Elle ne contient ni le nom, ni le téléphone, ni l'endroit de dépose (R14), et garde les prix et les frais de la commande (R18). `etat` vaut `enregistree`, `prete`, `remise` ou `annulee`.
+Exemple de réponse de `GET /api/commandes/9b2e6f1c-7d4a-4e8b-a3c5-1f0d2e3b4c5a`. Elle ne contient ni le nom, ni le téléphone, ni l'endroit de dépose (R14), et garde les prix et les frais de la commande (R18). `etat` vaut `enregistree`, `prete`, `remise` ou `annulee`. `annulable` dit si le client peut encore annuler, à l'heure du serveur (R19).
 
 ```json
 {
@@ -101,6 +101,7 @@ Exemple de réponse de `GET /api/commandes/9b2e6f1c-7d4a-4e8b-a3c5-1f0d2e3b4c5a`
   "lignes": [{ "formuleId": 1, "nom": "avec riz", "quantite": 2, "prixUnitaireXpf": 1000 }],
   "fraisLivraisonXpf": 100,
   "totalXpf": 2100,
+  "annulable": true,
   "vente": { "plat": "Porc au caramel", "dateVente": "2027-01-08", "dateLimite": "2027-01-07T06:00:00.000Z" }
 }
 ```

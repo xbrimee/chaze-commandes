@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { envoyerCommande, lireCommande } from '../src/api.ts'
+import { annulerCommande, envoyerCommande, lireCommande } from '../src/api.ts'
 import type { Demande } from '../src/commande.ts'
 
 const DEMANDE: Demande = {
@@ -114,18 +114,19 @@ describe('L’envoi de la commande', () => {
   })
 })
 
-describe('La commande d’un lien', () => {
-  const JETON = '9b2e6f1c-7d4a-4e8b-a3c5-1f0d2e3b4c5a'
-  const VUE = {
-    jeton: JETON,
-    etat: 'enregistree',
-    remise: 'fare',
-    lignes: [{ formuleId: 1, nom: 'avec riz', quantite: 2, prixUnitaireXpf: 1000 }],
-    fraisLivraisonXpf: 100,
-    totalXpf: 2100,
-    vente: { plat: 'Porc au caramel', dateVente: '2027-01-08', dateLimite: '2027-01-07T06:00:00.000Z' },
-  }
+const JETON = '9b2e6f1c-7d4a-4e8b-a3c5-1f0d2e3b4c5a'
+const VUE = {
+  jeton: JETON,
+  etat: 'enregistree',
+  remise: 'fare',
+  lignes: [{ formuleId: 1, nom: 'avec riz', quantite: 2, prixUnitaireXpf: 1000 }],
+  fraisLivraisonXpf: 100,
+  totalXpf: 2100,
+  annulable: true,
+  vente: { plat: 'Porc au caramel', dateVente: '2027-01-08', dateLimite: '2027-01-07T06:00:00.000Z' },
+}
 
+describe('La commande d’un lien', () => {
   it('R18 : lit la commande à GET /api/commandes/:jeton', async () => {
     const appels = repondre(json(VUE, 200))
 
@@ -156,5 +157,41 @@ describe('La commande d’un lien', () => {
     repondre(reponse)
 
     expect(await lireCommande(JETON)).toEqual({ etat: 'erreur' })
+  })
+})
+
+describe('L’annulation d’une commande', () => {
+  const ANNULEE = { ...VUE, etat: 'annulee', annulable: false }
+
+  it('R19 : demande l’annulation à POST /api/commandes/:jeton/annulation', async () => {
+    const appels = repondre(json(ANNULEE, 200))
+
+    expect(await annulerCommande(JETON)).toEqual({ etat: 'annulee', commande: ANNULEE })
+    const [adresse, options] = appels.mock.calls[0]!
+    expect(adresse).toBe(`/api/commandes/${JETON}/annulation`)
+    expect(options?.method).toBe('POST')
+  })
+
+  it('R19 : transmet le message d’un refus, à montrer au client', async () => {
+    const refus = { code: 'ANNULATION_FERMEE', message: 'Les commandes sont fermées.' }
+    repondre(json(refus, 409))
+
+    expect(await annulerCommande(JETON)).toEqual({ etat: 'refusee', ...refus })
+  })
+
+  it.each([
+    ['sans réseau', new TypeError('Failed to fetch')],
+    ['en panne', json({ code: 'ERREUR_INTERNE', message: 'Un problème est survenu.' }, 500)],
+    ['avec une commande restée enregistrée', json(VUE, 200)],
+  ])('R12 : signale une erreur %s, pour que le client réessaie', async (_cas, reponse) => {
+    repondre(reponse)
+
+    expect(await annulerCommande(JETON)).toEqual({ etat: 'erreur' })
+  })
+
+  it('abandonne une annulation restée sans réponse', async () => {
+    vi.stubGlobal('fetch', () => new Promise(() => {}))
+
+    expect(await annulerCommande(JETON, 20)).toEqual({ etat: 'erreur' })
   })
 })

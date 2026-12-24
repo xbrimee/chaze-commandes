@@ -427,7 +427,8 @@ describe('Vos coordonnées', () => {
     expect(screen.getByText('Livraison vers Fare : Devant le magasin')).toBeTruthy()
     expect(screen.getByText('À payer à la livraison')).toBeTruthy()
     expect(screen.getByText(/2\s200\sF/)).toBeTruthy()
-    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }))
+    // React pose le focus juste après l'affichage.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 })))
   })
 
   it('donne le lien de la commande (D13), et l’adresse devient ce lien', async () => {
@@ -507,7 +508,8 @@ describe('Vos coordonnées', () => {
 
     expect(await screen.findByText(/1\s100\sF/)).toBeTruthy()
     expect(screen.getByRole('alert').textContent).toBe('Cette formule n’est pas proposée à cette vente.')
-    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Porc au caramel' }))
+    const titre = screen.getByRole('heading', { level: 1, name: 'Porc au caramel' })
+    await waitFor(() => expect(document.activeElement).toBe(titre))
     expect(screen.getByRole('status', { name: 'Parts avec riz' }).textContent).toBe('0')
     fireEvent.click(bouton(/^Commander/))
     expect(screen.getByRole('alert').textContent).toBe('Choisissez au moins une part.')

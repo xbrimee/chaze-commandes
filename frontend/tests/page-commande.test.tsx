@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PageCommande } from '../src/PageCommande.tsx'
 
@@ -14,6 +14,7 @@ const COMMANDE = {
   ],
   fraisLivraisonXpf: 0,
   totalXpf: 3300,
+  annulable: true,
   vente: { plat: 'Porc au caramel', dateVente: '2027-01-08', dateLimite: '2027-01-07T06:00:00.000Z' },
 }
 
@@ -109,7 +110,7 @@ describe('La page d’une commande', () => {
 
     // Le titre reçoit le focus : un lecteur d'écran annonce la commande enfin chargée.
     const titre = await screen.findByRole('heading', { level: 1, name: 'Porc au caramel' })
-    expect(document.activeElement).toBe(titre)
+    await waitFor(() => expect(document.activeElement).toBe(titre))
     expect(appels).toHaveBeenCalledTimes(2)
   })
 })
