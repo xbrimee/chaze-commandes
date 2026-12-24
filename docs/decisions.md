@@ -85,3 +85,15 @@ Le client annule sa commande depuis son lien, jusqu'à la date limite (R19). Le 
 L'heure qui compte est celle où la demande arrive au serveur, comme pour une commande (R04) : un client qui annule juste avant la limite n'est pas refusé parce que sa demande a attendu son tour. Le serveur dit aussi à la page si la commande est encore annulable. La page ne peut pas le calculer : l'heure du téléphone peut être fausse, et la gestion peut fermer la vente avant la limite.
 
 Accepté : quelqu'un à qui le client a transmis son lien peut annuler à sa place. Écarté : redemander le téléphone avant d'annuler. Une étape de plus pour chaque client, contre un risque faible, que le client choisit en partageant son lien.
+
+## D15 : un seul mot de passe pour la gestion, tiré au hasard
+
+L'équipe est petite : elle partage un mot de passe, que `npm run mot-de-passe` tire au hasard. Il a 16 signes parmi 32, soit 80 bits : personne ne peut essayer toutes les possibilités. Le serveur n'en garde que l'empreinte SHA-256, dans sa configuration.
+
+SHA-256 est rapide, ce qui serait une faute avec un mot de passe choisi : un voleur de l'empreinte essaierait les mots de passe courants. Ici, il n'y a rien à essayer en premier.
+
+Une fois connecté, l'appareil reçoit un jeton de 256 bits, valable 30 jours. La base n'en garde qu'une empreinte, calculée avec celle du mot de passe. Changer le mot de passe ferme donc toutes les sessions, par exemple si un téléphone est perdu. Un ancien mot de passe ne se remet jamais en service : le téléphone perdu l'a peut-être retenu, et ses sessions de moins de 30 jours marcheraient de nouveau. On en tire toujours un nouveau.
+
+Accepté : on ne choisit pas le mot de passe, et on ne sait pas qui, dans l'équipe, a fait une action.
+
+Écarté : un mot de passe choisi, protégé par un calcul lent comme scrypt. Ce calcul prend environ 50 ms, et l'offre gratuite de l'hébergeur prévu (D02) arrête une requête après 10 ms de calcul. Écarté aussi : un jeton signé, sans table. Le serveur ne pourrait pas fermer une session avant sa date de fin.

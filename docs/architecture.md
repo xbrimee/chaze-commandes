@@ -62,9 +62,15 @@ erDiagram
     int quantite
     int prix_unitaire_xpf
   }
+  SESSION_GESTION {
+    string empreinte
+    datetime expire_le
+  }
 ```
 
 Une ligne porte aussi `vente_id` : la base vérifie ainsi que la commande et la formule sont de la même vente. `prix_unitaire_xpf` est copié dans la ligne, et les frais de livraison dans la commande, au moment de la commande (R18). `cle_envoi` est unique : elle permet de reconnaître un envoi reçu deux fois (R17). `jeton` est unique aussi : tiré au hasard par la base, il forme le lien que le client garde pour revoir sa commande (D13).
+
+Une `SESSION_GESTION` est un appareil connecté à l'espace de gestion. Elle n'est liée à aucune autre table, et ne contient qu'une empreinte et une date de fin (D15).
 
 ## La vie d'une commande
 

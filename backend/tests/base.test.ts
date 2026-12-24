@@ -46,6 +46,7 @@ describe('Les migrations', () => {
       'formule',
       'ligne',
       'migration',
+      'session_gestion',
       'vente',
     ])
   })
