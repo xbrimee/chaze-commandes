@@ -12,18 +12,19 @@ npm run verifier   # lint, types, tests et construction, comme sur GitHub
 
 En développement, Vite renvoie les appels à `/api` vers l'API, sur le port 3000. Le site et l'API ont donc la même adresse, comme en ligne.
 
-Le site a deux pages : la vente, à toute adresse, et la commande d'un client, à `/commande/<jeton>` (D13). Vite sert `index.html` pour ces deux adresses. En ligne, le serveur devra faire de même.
+Le site a trois pages : la commande d'un client, à `/commande/<jeton>` (D13), l'espace de gestion, à `/gestion` (D15), et la vente, à toute autre adresse. Vite sert `index.html` pour toutes ces adresses. En ligne, le serveur devra faire de même.
 
 | Fichier | Rôle |
 |---|---|
 | `index.html` | la page qui charge le site |
 | `src/main.tsx` | démarre React, avec la page qui correspond à l'adresse |
-| `src/adresse.ts` | lit le jeton d'une adresse `/commande/<jeton>` |
+| `src/adresse.ts` | lit le jeton d'une adresse `/commande/<jeton>`, et reconnaît `/gestion` |
 | `src/PageVente.tsx` | la page de la vente et ses états : chargement, vente, aucune vente, erreur |
 | `src/PageCommande.tsx` | la page du lien d'une commande : chargement, commande, lien inconnu, erreur |
-| `src/Cadre.tsx`, `src/Recu.tsx` | le cadre commun aux deux pages, et le reçu d'une commande |
+| `src/Cadre.tsx`, `src/Recu.tsx` | le cadre commun aux pages, et le reçu d'une commande |
 | `src/LienCommande.tsx` | le lien à garder, donné à la confirmation, et le bouton pour le copier |
 | `src/Annulation.tsx` | sur la page du lien, le bouton pour annuler, sa confirmation et les refus |
+| `src/PageGestion.tsx` | la page de Chaze : chargement, connexion, espace encore vide, erreur |
 | `src/Connexion.tsx` | le formulaire du mot de passe de la gestion |
 | `src/api.ts` | les appels à l'API |
 | `src/chaze.ts` | le numéro public de Chaze, donné quand les commandes sont fermées |

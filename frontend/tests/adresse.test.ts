@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { jetonDeLAdresse } from '../src/adresse.ts'
+import { estGestion, jetonDeLAdresse } from '../src/adresse.ts'
 
 const JETON = '9b2e6f1c-7d4a-4e8b-a3c5-1f0d2e3b4c5a'
 
@@ -14,4 +14,9 @@ describe('L’adresse de la page', () => {
       expect(jetonDeLAdresse(chemin)).toBeNull()
     },
   )
+
+  it('reconnaît /gestion, et rien d’autre', () => {
+    expect(['/gestion', '/gestion/'].every(estGestion)).toBe(true)
+    expect(['/', '/gestions', '/commande/gestion'].some(estGestion)).toBe(false)
+  })
 })

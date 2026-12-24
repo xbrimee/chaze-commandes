@@ -66,17 +66,25 @@ describe('POST /api/gestion/connexion', () => {
     )
   })
 
-  it.each([
-    ['un mauvais mot de passe', 'k7mp-x4qd-9wtr-h2nc', EMPREINTE],
-    ['tout, sans mot de passe configuré', MOT_DE_PASSE, ''],
-  ])('R14 : refuse %s, sans donner de cookie', async (_cas, motDePasse, empreinte) => {
-    const reponse = await connecter(motDePasse, { empreinte })
+  it('R14 : refuse un mauvais mot de passe, sans donner de cookie', async () => {
+    const reponse = await connecter('k7mp-x4qd-9wtr-h2nc')
 
     expect(reponse.status).toBe(401)
     expect(reponse.headers.get('Set-Cookie')).toBeNull()
     expect(await reponse.json()).toEqual({
       code: 'MOT_DE_PASSE_INCORRECT',
       message: "Ce mot de passe n'est pas le bon.",
+    })
+  })
+
+  it('R14 : sans mot de passe configuré, refuse tout et dit pourquoi', async () => {
+    const reponse = await connecter(MOT_DE_PASSE, { empreinte: '' })
+
+    expect(reponse.status).toBe(403)
+    expect(reponse.headers.get('Set-Cookie')).toBeNull()
+    expect(await reponse.json()).toEqual({
+      code: 'GESTION_FERMEE',
+      message: "La gestion n'a pas encore de mot de passe sur le serveur.",
     })
   })
 

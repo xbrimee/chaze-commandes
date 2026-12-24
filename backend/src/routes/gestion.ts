@@ -25,6 +25,10 @@ export function gestion(base: Base, maintenant: () => Date, empreinteMotDePasse:
         await suite()
       })
       .post('/connexion', async (c) => {
+        if (!empreinteMotDePasse) {
+          const message = "La gestion n'a pas encore de mot de passe sur le serveur."
+          return c.json<ErreurApi>({ code: 'GESTION_FERMEE', message }, 403)
+        }
         const corps = schema.safeParse(await c.req.json().catch(() => null))
         if (!corps.success) {
           const message = 'Indiquez le mot de passe.'

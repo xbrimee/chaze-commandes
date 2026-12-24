@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { annulerCommande, envoyerCommande, lireCommande } from '../src/api.ts'
+import { annulerCommande, envoyerCommande, lireCommande, lireSession } from '../src/api.ts'
 import type { Demande } from '../src/commande.ts'
 
 const DEMANDE: Demande = {
@@ -193,5 +193,16 @@ describe('L’annulation d’une commande', () => {
     vi.stubGlobal('fetch', () => new Promise(() => {}))
 
     expect(await annulerCommande(JETON, 20)).toEqual({ etat: 'erreur' })
+  })
+})
+
+describe('La session de la gestion', () => {
+  it.each([
+    ['la réponse', new Promise<Response>(() => {})],
+    ['son corps', { ok: true, status: 200, json: () => new Promise(() => {}) } as Response],
+  ])('R14 : signale une erreur si %s n’arrive jamais, pour proposer de réessayer', async (_cas, reponse) => {
+    vi.stubGlobal('fetch', async () => reponse)
+
+    expect(await lireSession(20)).toBe('erreur')
   })
 })
