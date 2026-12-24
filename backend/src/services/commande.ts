@@ -7,6 +7,7 @@ import {
   type Livraison,
   type VenteOuverte,
 } from '../depots/vente.ts'
+import { Refus } from './refus.ts'
 
 // Bien plus que le stock d'une vente. Au-delà, un total pourrait devenir inexact.
 const QUANTITE_MAX = 1000
@@ -14,14 +15,7 @@ const QUANTITE_MAX = 1000
 export type LigneDemandee = { formuleId: number; quantite: number }
 
 /** Une règle de gestion refuse la commande. Le message peut être montré au client. */
-export class CommandeRefusee extends Error {
-  readonly code: string
-
-  constructor(code: string, message: string) {
-    super(message)
-    this.code = code
-  }
-}
+export class CommandeRefusee extends Refus {}
 
 /**
  * Calcule le total avec les prix et les frais enregistrés (R09). `formules`
