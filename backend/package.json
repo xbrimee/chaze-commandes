@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node --watch src/serveur.ts",
+    "dev": "node --env-file-if-exists=.env --watch src/serveur.ts",
     "migrer": "node src/base/lancer-migrations.ts",
     "exemple": "node src/base/lancer-exemple.ts",
     "mot-de-passe": "node src/lancer-mot-de-passe.ts",
