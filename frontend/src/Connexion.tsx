@@ -21,9 +21,11 @@ export function Connexion({ ouverte }: { ouverte: () => void }) {
     enCours.current = false
     setEnvoi(false)
     if (resultat.etat === 'ouverte') return ouverte()
-    const refus = resultat.etat === 'refusee'
     const coupure = 'La connexion n’a pas abouti. Vérifiez votre réseau, puis réessayez.'
-    setProbleme({ message: refus ? resultat.message : coupure, refus })
+    const message = resultat.etat === 'refusee' ? resultat.message : coupure
+    // Sans mot de passe sur le serveur, la saisie n'est pas en cause.
+    const refus = resultat.etat === 'refusee' && resultat.code !== 'GESTION_FERMEE'
+    setProbleme({ message, refus })
     if (refus) champ.current?.focus()
   }
 

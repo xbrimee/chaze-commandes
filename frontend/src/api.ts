@@ -102,7 +102,20 @@ export async function annulerCommande(
     : { etat: 'erreur' }
 }
 
-/** Ouvre une session de gestion. Son cookie reste invisible pour la page (D15). */
+export type Session = 'ouverte' | 'fermee' | 'erreur'
+
+/** Dit si cet appareil est connecté à la gestion. Le cookie, lui, reste invisible (D15). */
+export async function lireSession(): Promise<Session> {
+  try {
+    const reponse = await fetch('/api/gestion/session')
+    if (reponse.status === 401) return 'fermee'
+    const corps: unknown = await reponse.json()
+    return reponse.ok && estObjet(corps) && corps.connecte === true ? 'ouverte' : 'erreur'
+  } catch {
+    return 'erreur'
+  }
+}
+
 export async function seConnecter(
   motDePasse: string,
 ): Promise<{ etat: 'ouverte' } | Refus | { etat: 'erreur' }> {
@@ -110,6 +123,13 @@ export async function seConnecter(
   if (envoi.etat !== 'recue') return envoi
   const ouverte = estObjet(envoi.corps) && envoi.corps.connecte === true
   return { etat: ouverte ? 'ouverte' : 'erreur' }
+}
+
+/** Renvoie false si la session est peut-être encore ouverte. Un refus veut dire qu'elle ne l'est plus. */
+export async function seDeconnecter(): Promise<boolean> {
+  const envoi = await poster('/api/gestion/deconnexion', {})
+  if (envoi.etat === 'refusee') return envoi.code === 'CONNEXION_REQUISE'
+  return envoi.etat === 'recue' && estObjet(envoi.corps) && envoi.corps.connecte === false
 }
 
 const enJson = (corps: unknown) => ({

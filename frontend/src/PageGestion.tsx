@@ -1,0 +1,105 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { lireSession, seDeconnecter, type Session } from './api.ts'
+import { Cadre } from './Cadre.tsx'
+import { Connexion } from './Connexion.tsx'
+
+/** L'espace de Chaze : sans session ouverte, seulement la connexion (R14, D15). */
+export function PageGestion() {
+  // null tant que la réponse n'est pas arrivée.
+  const [session, setSession] = useState<Session | null>(null)
+  const [essai, setEssai] = useState(0)
+  const titre = useRef<HTMLHeadingElement>(null)
+  const aAnnoncer = useRef(false)
+
+  useEffect(() => {
+    // Une réponse arrivée après le départ de la page est ignorée.
+    let affichee = true
+    void lireSession().then((resultat) => {
+      if (affichee) setSession(resultat)
+    })
+    return () => {
+      affichee = false
+    }
+  }, [essai])
+
+  // Au changement d'écran, le titre reçoit le focus : un lecteur d'écran l'annonce.
+  useLayoutEffect(() => {
+    if (!session || !aAnnoncer.current) return
+    aAnnoncer.current = false
+    titre.current?.focus()
+  }, [session])
+
+  function passerA(suivante: Session | null) {
+    aAnnoncer.current = true
+    setSession(suivante)
+  }
+
+  function reessayer() {
+    passerA(null)
+    setEssai((n) => n + 1)
+  }
+
+  return (
+    <Cadre occupe={!session}>
+      <meta name="robots" content="noindex" />
+      <div className="texte avec-panneau">
+        {session ? (
+          <h1 ref={titre} tabIndex={-1} className="titre">
+            {session === 'erreur' ? 'La gestion n’a pas pu être chargée' : 'Gestion'}
+          </h1>
+        ) : (
+          <p role="status" className="attente">
+            Chargement…
+          </p>
+        )}
+        {session === 'erreur' && (
+          <>
+            <p>Vérifiez votre réseau, puis réessayez.</p>
+            <button type="button" className="bouton" onClick={reessayer}>
+              Réessayer
+            </button>
+          </>
+        )}
+        {session === 'ouverte' && <Espace fermee={() => passerA('fermee')} />}
+      </div>
+      {session === 'fermee' && <Connexion ouverte={() => passerA('ouverte')} />}
+    </Cadre>
+  )
+}
+
+function Espace({ fermee }: { fermee: () => void }) {
+  const [envoi, setEnvoi] = useState(false)
+  const [echec, setEchec] = useState(false)
+  const enCours = useRef(false)
+
+  async function deconnecter() {
+    if (enCours.current) return
+    enCours.current = true
+    setEnvoi(true)
+    setEchec(false)
+    const faite = await seDeconnecter()
+    enCours.current = false
+    setEnvoi(false)
+    if (faite) fermee()
+    else setEchec(true)
+  }
+
+  return (
+    <>
+      <p>Les ventes et les commandes s’afficheront ici.</p>
+      <button
+        type="button"
+        className="bouton"
+        aria-disabled={envoi || undefined}
+        onClick={() => void deconnecter()}
+      >
+        {envoi ? 'Déconnexion…' : 'Se déconnecter'}
+      </button>
+      {echec && (
+        <p role="alert" className="alerte">
+          La déconnexion n’est peut-être pas passée. Vérifiez votre réseau, puis réessayez.
+        </p>
+      )}
+    </>
+  )
+}
