@@ -5,16 +5,15 @@ import type { Vente } from './vente.ts'
 export type Lecture = { etat: 'vente'; vente: Vente } | { etat: 'aucune' } | { etat: 'erreur' }
 
 /** Lit la vente ouverte. Un 404 veut dire qu'il n'y en a pas : tout autre échec est une erreur. */
-export async function lireVente(): Promise<Lecture> {
+export async function lireVente(delaiMs?: number): Promise<Lecture> {
   try {
-    const reponse = await fetch('/api/vente')
+    const { reponse, corps } = await demander('/api/vente', {}, delaiMs)
     if (reponse.status === 404) return { etat: 'aucune' }
     if (!reponse.ok) return { etat: 'erreur' }
-    const corps: unknown = await reponse.json()
     // Une vente que la page ne saurait pas afficher devient une erreur, avec « Réessayer ».
     return estVente(corps) ? { etat: 'vente', vente: corps } : { etat: 'erreur' }
   } catch {
-    // Pas de réseau, ou une réponse qui n'est pas du JSON.
+    // Pas de réseau, délai dépassé, ou une réponse qui n'est pas du JSON.
     return { etat: 'erreur' }
   }
 }
@@ -48,14 +47,13 @@ export type LectureCommande =
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** Lit la commande d'un lien. Un 404 veut dire qu'elle n'existe pas : tout autre échec est une erreur. */
-export async function lireCommande(jeton: string): Promise<LectureCommande> {
+export async function lireCommande(jeton: string, delaiMs?: number): Promise<LectureCommande> {
   // Un lien abîmé ne désigne aucune commande : inutile de le demander au serveur.
   if (!UUID.test(jeton)) return { etat: 'inconnue' }
   try {
-    const reponse = await fetch(`/api/commandes/${jeton}`)
+    const { reponse, corps } = await demander(`/api/commandes/${jeton}`, {}, delaiMs)
     if (reponse.status === 404) return { etat: 'inconnue' }
     if (!reponse.ok) return { etat: 'erreur' }
-    const corps: unknown = await reponse.json()
     return estCommandeVue(corps) ? { etat: 'commande', commande: corps } : { etat: 'erreur' }
   } catch {
     return { etat: 'erreur' }
