@@ -54,7 +54,7 @@ describe('La page d’une commande', () => {
     render(<PageCommande jeton={JETON} />)
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Porc au caramel' })).toBeTruthy()
-    expect(appels).toHaveBeenCalledWith(`/api/commandes/${JETON}`)
+    expect(appels.mock.calls[0]![0]).toBe(`/api/commandes/${JETON}`)
     expect(texte('Votre commande est enregistrée.')).toBeTruthy()
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Vendredi 8 janvier')
     expect(texte('2 avec riz, 1 sans riz')).toBeTruthy()

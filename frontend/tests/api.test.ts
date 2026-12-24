@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { annulerCommande, envoyerCommande, lireCommande, lireSession } from '../src/api.ts'
+import { annulerCommande, envoyerCommande, lireCommande, lireSession, lireVente } from '../src/api.ts'
 import type { Demande } from '../src/commande.ts'
 
 const DEMANDE: Demande = {
@@ -131,7 +131,7 @@ describe('La commande d’un lien', () => {
     const appels = repondre(json(VUE, 200))
 
     expect(await lireCommande(JETON)).toEqual({ etat: 'commande', commande: VUE })
-    expect(appels).toHaveBeenCalledWith(`/api/commandes/${JETON}`)
+    expect(appels.mock.calls[0]![0]).toBe(`/api/commandes/${JETON}`)
   })
 
   it('dit qu’un jeton inconnu du serveur ne mène à aucune commande', async () => {
@@ -153,6 +153,7 @@ describe('La commande d’un lien', () => {
     ['en panne', json({ code: 'ERREUR_INTERNE', message: 'Un problème est survenu.' }, 500)],
     ['avec un état inconnu', json({ ...VUE, etat: 'perdue' }, 200)],
     ['avec une réponse illisible', new Response('<html>', { status: 200 })],
+    ['avec un 404 qui ne vient pas de l’API', new Response('<html>', { status: 404 })],
   ])('signale une erreur %s, pour que le client réessaie', async (_cas, reponse) => {
     repondre(reponse)
 
@@ -196,13 +197,17 @@ describe('L’annulation d’une commande', () => {
   })
 })
 
-describe('La session de la gestion', () => {
+describe.each([
+  ['La vente', () => lireVente(20), { etat: 'erreur' }],
+  ['La commande d’un lien', () => lireCommande(JETON, 20), { etat: 'erreur' }],
+  ['R14 : la session de la gestion', () => lireSession(20), 'erreur'],
+])('%s', (_lecture, lire, erreur) => {
   it.each([
     ['la réponse', new Promise<Response>(() => {})],
     ['son corps', { ok: true, status: 200, json: () => new Promise(() => {}) } as Response],
-  ])('R14 : signale une erreur si %s n’arrive jamais, pour proposer de réessayer', async (_cas, reponse) => {
+  ])('signale une erreur si %s n’arrive jamais, pour proposer de réessayer', async (_cas, reponse) => {
     vi.stubGlobal('fetch', async () => reponse)
 
-    expect(await lireSession(20)).toBe('erreur')
+    expect(await lire()).toEqual(erreur)
   })
 })
