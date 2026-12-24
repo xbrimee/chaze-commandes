@@ -51,6 +51,20 @@ describe('Annuler sa commande', () => {
     expect(appels).toHaveBeenCalledTimes(1)
   })
 
+  it('donne le focus à la question même si le bouton est touché dès son apparition', async () => {
+    const guet = new MutationObserver(() => {
+      if (!screen.queryByText(/^Possible/)) return
+      guet.disconnect()
+      fireEvent.click(bouton('Annuler ma commande'))
+    })
+    guet.observe(document.body, { childList: true, subtree: true })
+    vi.stubGlobal('fetch', async () => json(COMMANDE))
+    render(<PageCommande jeton={JETON} />)
+
+    const question = await screen.findByText(/^Annuler cette commande/)
+    expect(document.activeElement).toBe(question)
+  })
+
   it('garde la commande après « Non, la garder », et rend le focus au bouton', async () => {
     const appels = await ouvrir()
 

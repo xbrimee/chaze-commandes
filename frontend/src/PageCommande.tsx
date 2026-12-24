@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Annulation } from './Annulation.tsx'
 import { lireCommande, type CommandeVue, type LectureCommande } from './api.ts'
 import { Cadre } from './Cadre.tsx'
@@ -46,7 +46,7 @@ export function PageCommande({ jeton }: { jeton: string }) {
 
   // Après « Réessayer » ou une annulation, le titre reçoit le focus : un lecteur
   // d'écran l'annonce. Au premier chargement, le focus ne bouge pas.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!lecture || !aAnnoncer.current) return
     aAnnoncer.current = false
     titre.current?.focus()

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { annulerCommande, type CommandeVue } from './api.ts'
 import { TELEPHONE_CHAZE } from './chaze.ts'
 import { limite } from './format.ts'
@@ -22,7 +22,8 @@ export function Annulation({ commande, annulee, relire }: ProprietesAnnulation) 
   const aAnnoncer = useRef(false)
 
   // La question ou le refus reçoit le focus, pour être lu. Après « Non », il revient au bouton.
-  useEffect(() => {
+  // Avec useEffect, un clic à l'instant où le bouton apparaît perdait le focus.
+  useLayoutEffect(() => {
     if (!aAnnoncer.current) return
     aAnnoncer.current = false
     ;(phrase.current ?? bouton.current)?.focus()

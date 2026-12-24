@@ -94,6 +94,8 @@ SHA-256 est rapide, ce qui serait une faute avec un mot de passe choisi : un vol
 
 Une fois connecté, l'appareil reçoit un jeton de 256 bits, valable 30 jours. La base n'en garde qu'une empreinte, calculée avec celle du mot de passe. Changer le mot de passe ferme donc toutes les sessions, par exemple si un téléphone est perdu. Un ancien mot de passe ne se remet jamais en service : le téléphone perdu l'a peut-être retenu, et ses sessions de moins de 30 jours marcheraient de nouveau. On en tire toujours un nouveau.
 
+Le jeton voyage dans un cookie `HttpOnly`, que le code de la page ne peut pas lire, et `SameSite=Strict`, qu'un autre site ne peut pas faire envoyer. La vérification est placée avant toutes les routes de la gestion, sauf la connexion : une route ajoutée plus tard est protégée sans y penser.
+
 Accepté : on ne choisit pas le mot de passe, et on ne sait pas qui, dans l'équipe, a fait une action.
 
 Écarté : un mot de passe choisi, protégé par un calcul lent comme scrypt. Ce calcul prend environ 50 ms, et l'offre gratuite de l'hébergeur prévu (D02) arrête une requête après 10 ms de calcul. Écarté aussi : un jeton signé, sans table. Le serveur ne pourrait pas fermer une session avant sa date de fin.
