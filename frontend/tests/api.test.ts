@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { annulerCommande, envoyerCommande, lireCommande, lireSession, lireVente } from '../src/api.ts'
+import { annulerCommande, envoyerCommande, lireCommande, lireSession, lireVente, lireVentes } from '../src/api.ts'
 import type { Demande } from '../src/commande.ts'
 
 const DEMANDE: Demande = {
@@ -201,6 +201,7 @@ describe.each([
   ['La vente', () => lireVente(20), { etat: 'erreur' }],
   ['La commande d’un lien', () => lireCommande(JETON, 20), { etat: 'erreur' }],
   ['R14 : la session de la gestion', () => lireSession(20), 'erreur'],
+  ['La liste des ventes', () => lireVentes(20), { etat: 'erreur' }],
 ])('%s', (_lecture, lire, erreur) => {
   it.each([
     ['la réponse', new Promise<Response>(() => {})],

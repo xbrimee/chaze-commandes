@@ -590,8 +590,47 @@ fieldset {
   margin-top: 14px;
 }
 
+/* Les ventes de la gestion : le plat et son état, puis ce qu'il faut savoir. */
+.ventes {
+  margin-top: 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.ventes li {
+  padding: 16px 0;
+  border-top: 1px solid var(--filet);
+  line-height: 1.4;
+}
+
+.ventes li:last-child {
+  border-bottom: 1px solid var(--filet);
+}
+
+.ventes h3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 4px;
+  font: 400 19px / 1.25 News, serif;
+  overflow-wrap: anywhere;
+}
+
+.ventes h3 span {
+  flex: none;
+  font-size: 14.5px;
+  font-style: italic;
+  color: var(--cendre);
+}
+
+.ventes h3 .ouverte {
+  color: var(--lin);
+}
+
 /* Au doigt, de quoi viser sans se tromper. */
 @media (pointer: coarse) {
+  .montrer,
   .retour {
     min-height: 44px;
   }

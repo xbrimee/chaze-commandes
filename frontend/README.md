@@ -24,12 +24,13 @@ Le site a trois pages : la commande d'un client, à `/commande/<jeton>` (D13), l
 | `src/Cadre.tsx`, `src/Recu.tsx` | le cadre commun aux pages, et le reçu d'une commande |
 | `src/LienCommande.tsx` | le lien à garder, donné à la confirmation, et le bouton pour le copier |
 | `src/Annulation.tsx` | sur la page du lien, le bouton pour annuler, sa confirmation et les refus |
-| `src/PageGestion.tsx` | la page de Chaze : chargement, connexion, espace encore vide, erreur |
+| `src/PageGestion.tsx` | la page de Chaze : chargement, connexion, espace, erreur |
 | `src/Connexion.tsx` | le formulaire du mot de passe de la gestion |
+| `src/Ventes.tsx` | dans l'espace de gestion, la liste des ventes, leur état et leurs parts |
 | `src/api.ts` | les appels à l'API |
 | `src/chaze.ts` | le numéro public de Chaze, donné quand les commandes sont fermées |
 | `src/format.ts` | les prix, les dates en heure de Tahiti, les parts et la livraison, en toutes lettres |
-| `src/vente.ts` | la forme de la vente renvoyée par l'API |
+| `src/vente.ts` | la forme d'une vente renvoyée par l'API, pour un client et pour la gestion |
 | `src/styles.css` | le style de la maquette : une police, fond sombre, téléphone d'abord |
 | `src/assets/` | la police et les photos, servies par le site |
 | `tests/` | les tests, avec Vitest et Testing Library |

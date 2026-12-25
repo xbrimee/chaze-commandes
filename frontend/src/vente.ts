@@ -9,6 +9,15 @@ export type Vente = {
   commandesOuvertes: boolean
 }
 
+/** Une vente vue par Chaze, telle que `GET /api/gestion/ventes` la renvoie. */
+export type VenteDeGestion = Pick<Vente, 'plat' | 'dateVente' | 'dateLimite' | 'partsRestantes'> & {
+  id: number
+  etat: 'preparee' | 'ouverte' | 'fermee'
+  partsTotal: number
+  /** Calculé par le serveur : l'heure du téléphone peut être fausse (R04). */
+  limitePassee: boolean
+}
+
 export type Formule = { id: number; nom: string; prixXpf: number }
 
 /** Le prix d'une livraison, offerte à partir d'un nombre de parts, ou jamais si null (R11). */

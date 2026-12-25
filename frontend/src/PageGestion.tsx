@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { lireSession, seDeconnecter, type Session } from './api.ts'
 import { Cadre } from './Cadre.tsx'
 import { Connexion } from './Connexion.tsx'
+import { Ventes } from './Ventes.tsx'
 
 /** L'espace de Chaze : sans session ouverte, seulement la connexion (R14, D15). */
 export function PageGestion() {
@@ -60,8 +61,8 @@ export function PageGestion() {
             </button>
           </>
         )}
-        {session === 'ouverte' && <Espace fermee={() => passerA('fermee')} />}
       </div>
+      {session === 'ouverte' && <Espace fermee={() => passerA('fermee')} />}
       {session === 'fermee' && <Connexion ouverte={() => passerA('ouverte')} />}
     </Cadre>
   )
@@ -71,6 +72,13 @@ function Espace({ fermee }: { fermee: () => void }) {
   const [envoi, setEnvoi] = useState(false)
   const [echec, setEchec] = useState(false)
   const enCours = useRef(false)
+  const expiree = useRef(false)
+
+  /** La réponse d'une déconnexion efface le cookie : une nouvelle connexion attend qu'elle arrive. */
+  function expirer() {
+    if (enCours.current) expiree.current = true
+    else fermee()
+  }
 
   async function deconnecter() {
     if (enCours.current) return
@@ -80,16 +88,16 @@ function Espace({ fermee }: { fermee: () => void }) {
     const faite = await seDeconnecter()
     enCours.current = false
     setEnvoi(false)
-    if (faite) fermee()
+    if (faite || expiree.current) fermee()
     else setEchec(true)
   }
 
   return (
-    <>
-      <p>Les ventes et les commandes s’afficheront ici.</p>
+    <div className="carte">
+      <Ventes fermee={expirer} />
       <button
         type="button"
-        className="bouton"
+        className="montrer"
         aria-disabled={envoi || undefined}
         onClick={() => void deconnecter()}
       >
@@ -100,6 +108,6 @@ function Espace({ fermee }: { fermee: () => void }) {
           La déconnexion n’est peut-être pas passée. Vérifiez votre réseau, puis réessayez.
         </p>
       )}
-    </>
+    </div>
   )
 }
