@@ -1,10 +1,9 @@
-import { Hono, type Context } from 'hono'
+import { Hono } from 'hono'
 import type { Base } from '../base/base.ts'
 import { fermerVente, lireVentes, ouvrirVente, retirerVente } from '../services/etat-vente.ts'
 import { preparerVente } from '../services/gestion-ventes.ts'
-
-/** Un numéro abîmé donne NaN, qui ne désigne aucune vente. */
-const lireId = (c: Context) => Number(c.req.param('id'))
+import { lireCommandes } from '../services/remise.ts'
+import { lireId } from './lire-id.ts'
 
 /** Sous `/api/gestion/`, qui vérifie la session avant (R14). Une action renvoie la liste à jour. */
 export function gestionVentes(base: Base, maintenant: () => Date) {
@@ -15,6 +14,7 @@ export function gestionVentes(base: Base, maintenant: () => Date) {
       const corps: unknown = await c.req.json().catch(() => null)
       return c.json({ id: await preparerVente(base, corps, maintenant()) }, 201)
     })
+    .get('/:id/commandes', async (c) => c.json(await lireCommandes(base, lireId(c))))
     .post('/:id/ouverture', async (c) => c.json(await ouvrirVente(base, lireId(c), maintenant())))
     .post('/:id/fermeture', async (c) => c.json(await fermerVente(base, lireId(c), maintenant())))
     .delete('/:id', async (c) => c.json(await retirerVente(base, lireId(c), maintenant())))

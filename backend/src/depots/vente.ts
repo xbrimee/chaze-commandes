@@ -97,6 +97,11 @@ export async function listerVentes(connexion: Connexion): Promise<VenteDeGestion
   return rows
 }
 
+export async function venteExiste(connexion: Connexion, id: number) {
+  const { rows } = await connexion.query('SELECT id FROM vente WHERE id = $1', [id])
+  return rows.length === 1
+}
+
 export type VenteVerrouillee = { id: number; etat: EtatVente; dateLimite: Date }
 
 /**
