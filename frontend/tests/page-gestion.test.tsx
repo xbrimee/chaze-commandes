@@ -10,6 +10,16 @@ const COUPURE = new TypeError('Failed to fetch')
 const bouton = (name: string) => screen.getByRole('button', { name })
 const champ = () => screen.getByLabelText<HTMLInputElement>('Mot de passe')
 
+const VENTE_OUVERTE = {
+  id: 1,
+  plat: 'Porc au caramel',
+  dateVente: '2027-01-08',
+  dateLimite: '2027-01-07T06:00:00.000Z',
+  etat: 'ouverte',
+  partsTotal: 20,
+  partsRestantes: 12,
+  limitePassee: false,
+}
 const ventes = vi.fn<typeof fetch>(async () => json([]))
 
 /** Ouvre /gestion, sans aucune vente. La première réponse dit si l'appareil est connecté. */
@@ -20,7 +30,7 @@ async function ouvrir(...reponses: (Response | Error | Promise<Response>)[]) {
     else appels.mockReturnValueOnce(Promise.resolve(reponse))
   }
   vi.stubGlobal('fetch', (...appel: Parameters<typeof fetch>) =>
-    (appel[0] === '/api/gestion/ventes' ? ventes : appels)(...appel),
+    (String(appel[0]).startsWith('/api/gestion/ventes') ? ventes : appels)(...appel),
   )
   render(<PageGestion />)
   await screen.findByRole('heading', { level: 1 })
@@ -93,6 +103,26 @@ describe('La page /gestion', () => {
 
     repondre(reponse instanceof Error ? Promise.reject(reponse) : reponse)
     expect(await screen.findByLabelText('Mot de passe')).toBeTruthy()
+  })
+
+  it('R14 : une action restée sans réponse ne referme pas la session ouverte depuis', async () => {
+    let repondre = (_reponse: Response) => {}
+    ventes
+      .mockResolvedValueOnce(json([VENTE_OUVERTE]))
+      .mockReturnValueOnce(new Promise((resoudre) => (repondre = resoudre)))
+    await ouvrir(OUVERTE(), json({ connecte: false }), OUVERTE())
+    fireEvent.click(await screen.findByRole('button', { name: 'Fermer' }))
+    fireEvent.click(bouton('Oui, fermer'))
+    const fermeture = ['/api/gestion/ventes/1/fermeture', expect.objectContaining({ method: 'POST' })]
+    expect(ventes).toHaveBeenLastCalledWith(...fermeture)
+    fireEvent.click(bouton('Se déconnecter'))
+    fireEvent.change(await screen.findByLabelText('Mot de passe'), { target: { value: 'k7mp-x4qd-9wtr-h2nb' } })
+    fireEvent.click(bouton('Se connecter'))
+    await screen.findByRole('button', { name: 'Se déconnecter' })
+
+    await act(async () => repondre(FERMEE()))
+
+    expect(bouton('Se déconnecter')).toBeTruthy()
   })
 
   it('R14 : dit que la déconnexion n’est peut-être pas passée après une coupure', async () => {

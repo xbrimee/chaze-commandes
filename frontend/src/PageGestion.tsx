@@ -73,11 +73,19 @@ function Espace({ fermee }: { fermee: () => void }) {
   const [echec, setEchec] = useState(false)
   const enCours = useRef(false)
   const expiree = useRef(false)
+  const quittee = useRef(false)
+
+  /** Une seule fois : une réponse en retard ne referme pas la session ouverte depuis. */
+  function quitter() {
+    if (quittee.current) return
+    quittee.current = true
+    fermee()
+  }
 
   /** La réponse d'une déconnexion efface le cookie : une nouvelle connexion attend qu'elle arrive. */
   function expirer() {
     if (enCours.current) expiree.current = true
-    else fermee()
+    else quitter()
   }
 
   async function deconnecter() {
@@ -88,7 +96,7 @@ function Espace({ fermee }: { fermee: () => void }) {
     const faite = await seDeconnecter()
     enCours.current = false
     setEnvoi(false)
-    if (faite || expiree.current) fermee()
+    if (faite || expiree.current) quitter()
     else setEchec(true)
   }
 

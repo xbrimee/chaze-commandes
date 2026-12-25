@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Ventes } from '../src/Ventes.tsx'
 
@@ -88,5 +88,109 @@ describe('La liste des ventes', () => {
     const { fermee } = await ouvrir(EXPIREE())
 
     expect(fermee).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('Ouvrir, fermer et supprimer une vente', () => {
+  it.each([
+    ['Ouvrir', PREPAREE, 'POST', '/2/ouverture', 'La vente est ouverte : les clients peuvent commander.'],
+    ['Rouvrir', FERMEE, 'POST', '/1/ouverture', 'La vente est rouverte : les clients la voient de nouveau.'],
+    ['Fermer', OUVERTE, 'POST', '/1/fermeture', 'La vente est fermée. Ses commandes sont gardées.'],
+    ['Supprimer', PREPAREE, 'DELETE', '/2', 'La vente est supprimée.'],
+  ])('R05 : « %s » demande une confirmation, puis montre la liste à jour', async (geste, vente, method, chemin, faite) => {
+    const { appels } = await ouvrir(json([vente]), json([]))
+
+    fireEvent.click(bouton(geste))
+    expect(document.activeElement!.textContent).toMatch(new RegExp(`^${geste} cette vente ?`))
+    expect(appels).toHaveBeenCalledTimes(1)
+    // Un second appui trop rapide n'envoie rien de plus.
+    const oui = bouton(`Oui, ${geste.toLowerCase()}`)
+    fireEvent.click(oui)
+    fireEvent.click(oui)
+
+    await waitFor(() => expect(document.activeElement!.textContent).toBe(faite))
+    expect(screen.getByText('Aucune vente pour le moment.')).toBeTruthy()
+    expect(appels).toHaveBeenCalledTimes(2)
+    expect(appels.mock.calls[1]).toMatchObject([`/api/gestion/ventes${chemin}`, { method }])
+  })
+
+  it.each([
+    ['préparée', PREPAREE, ['Ouvrir', 'Supprimer']],
+    ['ouverte', OUVERTE, ['Fermer']],
+    ['fermée', FERMEE, ['Rouvrir']],
+    ['préparée, limite passée', { ...PREPAREE, limitePassee: true }, ['Supprimer']],
+    ['fermée, limite passée', { ...FERMEE, limitePassee: true }, []],
+  ])('R04 : ne propose que ce qui est possible pour une vente %s', async (_cas, vente, attendus) => {
+    await ouvrir(json([vente]))
+
+    const boutons = within(screen.getByRole('listitem')).queryAllByRole('button')
+    expect(boutons.map(({ textContent }) => textContent)).toEqual(attendus)
+  })
+
+  it('ne change rien après « Non », et rend le focus au bouton touché', async () => {
+    const { appels } = await ouvrir(json([PREPAREE]))
+
+    fireEvent.click(bouton('Supprimer'))
+    fireEvent.click(bouton('Non'))
+
+    expect(document.activeElement).toBe(bouton('Supprimer'))
+    expect(appels).toHaveBeenCalledTimes(1)
+  })
+
+  it('R05 : montre le refus du serveur, et relit la liste', async () => {
+    const message = 'Une autre vente est ouverte : fermez-la avant.'
+    const refus = json({ code: 'VENTE_DEJA_OUVERTE', message }, 409)
+    await ouvrir(json([PREPAREE]), refus, json([PREPAREE, OUVERTE]))
+
+    fireEvent.click(bouton('Ouvrir'))
+    fireEvent.click(bouton('Oui, ouvrir'))
+
+    await waitFor(() => expect(document.activeElement!.textContent).toBe(message))
+    expect(await screen.findByRole('button', { name: 'Fermer' })).toBeTruthy()
+    expect(document.activeElement!.textContent).toBe(message)
+  })
+
+  it('R05 : après un refus, prévient aussi si la liste n’a pas pu être relue', async () => {
+    const message = 'Une autre vente est ouverte : fermez-la avant.'
+    await ouvrir(json([PREPAREE]), json({ code: 'VENTE_DEJA_OUVERTE', message }, 409), COUPURE, json([OUVERTE]))
+    fireEvent.click(bouton('Ouvrir'))
+    fireEvent.click(bouton('Oui, ouvrir'))
+
+    expect((await screen.findByRole('alert')).textContent).toMatch(/^Les ventes n’ont pas pu être chargées/)
+    expect(screen.getByText(message)).toBeTruthy()
+    fireEvent.click(bouton('Réessayer'))
+
+    expect(await screen.findByRole('button', { name: 'Fermer' })).toBeTruthy()
+  })
+
+  it('annonce une suppression réussie, même si sa première réponse s’est perdue', async () => {
+    const inconnue = json({ code: 'VENTE_INCONNUE', message: 'Cette vente n’existe pas, ou plus.' }, 404)
+    await ouvrir(json([PREPAREE]), COUPURE, inconnue, json([]))
+    fireEvent.click(bouton('Supprimer'))
+    fireEvent.click(bouton('Oui, supprimer'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Réessayer' }))
+
+    await waitFor(() => expect(document.activeElement!.textContent).toBe('La vente est supprimée.'))
+    expect(await screen.findByText('Aucune vente pour le moment.')).toBeTruthy()
+  })
+
+  it('après une coupure, propose de réessayer sans dire que rien n’a changé', async () => {
+    await ouvrir(json([OUVERTE]), COUPURE, json([FERMEE]))
+    fireEvent.click(bouton('Fermer'))
+    fireEvent.click(bouton('Oui, fermer'))
+
+    expect((await screen.findByRole('alert')).textContent).toMatch(/^Ce n’est peut-être pas passé/)
+    expect(screen.queryByRole('button', { name: 'Non' })).toBeNull()
+    fireEvent.click(bouton('Réessayer'))
+
+    expect(await screen.findByRole('button', { name: 'Rouvrir' })).toBeTruthy()
+  })
+
+  it('R14 : ramène à la connexion si la session expire avant l’action', async () => {
+    const { fermee } = await ouvrir(json([OUVERTE]), EXPIREE())
+    fireEvent.click(bouton('Fermer'))
+    fireEvent.click(bouton('Oui, fermer'))
+
+    await waitFor(() => expect(fermee).toHaveBeenCalledTimes(1))
   })
 })
