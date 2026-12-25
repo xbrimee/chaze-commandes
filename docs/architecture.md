@@ -91,13 +91,14 @@ Une seule vente est ouverte à la fois (R05). Ouvrir, fermer ou supprimer verrou
 ```mermaid
 stateDiagram-v2
   [*] --> enregistree : parts réservées
-  enregistree --> prete : plat préparé
-  prete --> remise : client servi et payé
-  enregistree --> annulee : annulée par le client avant la limite, parts rendues
-  prete --> annulee : annulée par Chaze, parts rendues
+  enregistree --> remise : client servi et payé
+  remise --> enregistree : remise en attente, après une erreur
+  enregistree --> annulee : annulée par le client avant la limite, ou par Chaze, parts rendues
   remise --> [*]
   annulee --> [*]
 ```
+
+L'état `prete` existe dans la base, mais rien ne le donne encore (D16). Annuler et marquer remise verrouillent d'abord la commande : au même instant, un seul des deux passe (R12, R19).
 
 ## Deux clients pour la dernière part
 

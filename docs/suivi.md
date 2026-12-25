@@ -14,15 +14,15 @@ Ce tableau relie chaque règle à la tâche qui la réalise et au test qui la v�
 | R08 | jamais sous zéro | haute | #6, #10, #44 | `base.test.ts`, `simultane.test.ts`, `annulation.test.ts` |
 | R09 | total calculé par le serveur | haute | #8, #9, #21, #28 | `commande.test.ts`, `route-commandes.test.ts`, `panier.test.ts`, `api.test.ts`, `page-vente.test.tsx` |
 | R10 | montants entiers en XPF | haute | #6, #8, #21, #23, #56 | `base.test.ts`, `commande.test.ts`, `format.test.ts`, `gestion-ventes.test.ts`, `saisie-vente.test.ts` |
-| R11 | retrait ou livraison, et ses frais | haute | #9, #21, #23, #28, #56 | `base.test.ts`, `commande.test.ts`, `enregistrement.test.ts`, `route-commandes.test.ts`, `format.test.ts`, `panier.test.ts`, `commande.test.ts` (frontend), `page-vente.test.tsx`, `page-commande.test.tsx`, `gestion-ventes.test.ts`, `saisie-vente.test.ts` |
-| R12 | annulation et parts rendues | moyenne | #44 | `annulation.test.ts`, `route-commandes.test.ts`, `simultane.test.ts`, `api.test.ts`, `annulation.test.tsx` |
+| R11 | retrait ou livraison, et ses frais | haute | #9, #21, #23, #28, #56, #63 | `base.test.ts`, `commande.test.ts`, `enregistrement.test.ts`, `route-commandes.test.ts`, `format.test.ts`, `panier.test.ts`, `commande.test.ts` (frontend), `page-vente.test.tsx`, `page-commande.test.tsx`, `gestion-ventes.test.ts`, `saisie-vente.test.ts`, `gestion-commandes.test.ts` |
+| R12 | annulation et parts rendues | moyenne | #44, #63 | `annulation.test.ts`, `route-commandes.test.ts`, `simultane.test.ts`, `api.test.ts`, `annulation.test.tsx`, `gestion-commandes.test.ts` |
 | R13 | données demandées | haute | #9, #28 | `route-commandes.test.ts`, `commande.test.ts` (frontend), `page-vente.test.tsx` |
-| R14 | données réservées à la gestion | haute | #9 pour le journal du serveur, #38 pour le lien de la commande, #49 et #56 pour la gestion | `route-commandes.test.ts`, `mot-de-passe.test.ts`, `session.test.ts`, `route-gestion.test.ts`, `configuration.test.ts`, `connexion.test.tsx`, `page-gestion.test.tsx`, `gestion-ventes.test.ts`, `ventes.test.tsx` |
+| R14 | données réservées à la gestion | haute | #9 pour le journal du serveur, #38 pour le lien de la commande, #49, #56 et #63 pour la gestion | `route-commandes.test.ts`, `mot-de-passe.test.ts`, `session.test.ts`, `route-gestion.test.ts`, `configuration.test.ts`, `connexion.test.tsx`, `page-gestion.test.tsx`, `gestion-ventes.test.ts`, `ventes.test.tsx`, `gestion-commandes.test.ts` |
 | R15 | effacement après la vente | haute | | |
 | R16 | aucune donnée réelle dans le dépôt | haute | | |
 | R17 | envoi reçu deux fois | haute | #11, #28, #38, #56 | `enregistrement.test.ts`, `route-commandes.test.ts`, `simultane.test.ts`, `commande.test.ts` (frontend), `api.test.ts`, `page-vente.test.tsx`, `gestion-ventes.test.ts`, `nouvelle-vente.test.tsx` |
-| R18 | prix et frais gardés | moyenne | #9, #21, #38 | `enregistrement.test.ts`, `route-commandes.test.ts`, `api.test.ts`, `page-commande.test.tsx` |
-| R19 | annulation par le client jusqu'à la date limite | moyenne | #44 | `annulation.test.ts`, `route-commandes.test.ts`, `simultane.test.ts`, `api.test.ts`, `annulation.test.tsx` |
+| R18 | prix et frais gardés | moyenne | #9, #21, #38, #63 | `enregistrement.test.ts`, `route-commandes.test.ts`, `api.test.ts`, `page-commande.test.tsx`, `gestion-commandes.test.ts` |
+| R19 | annulation par le client jusqu'à la date limite | moyenne | #44, #63 | `annulation.test.ts`, `route-commandes.test.ts`, `simultane.test.ts`, `api.test.ts`, `annulation.test.tsx`, `gestion-commandes.test.ts` |
 
 ## Recette
 
