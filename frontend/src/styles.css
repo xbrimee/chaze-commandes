@@ -590,7 +590,7 @@ fieldset {
   margin-top: 14px;
 }
 
-/* Les ventes de la gestion : le plat et son état, puis ce qu'il faut savoir. */
+/* Les ventes de la gestion : le plat et son état, puis ce qu'il faut savoir, puis les boutons. */
 .ventes {
   margin-top: 14px;
   padding: 0;
@@ -626,6 +626,19 @@ fieldset {
 
 .ventes h3 .ouverte {
   color: var(--lin);
+}
+
+.ventes .question {
+  margin-top: 14px;
+}
+
+.ventes .bouton {
+  margin-top: 0;
+}
+
+.ventes .bouton[aria-disabled='true'] {
+  color: var(--cendre);
+  cursor: default;
 }
 
 /* Au doigt, de quoi viser sans se tromper. */

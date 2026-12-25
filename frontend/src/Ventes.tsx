@@ -1,16 +1,56 @@
-import { useEffect, useRef, useState } from 'react'
-import { lireVentes } from './api.ts'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { agirSurVente, lireVentes, type ActionVente } from './api.ts'
 import { jourDeVente, limite, majuscule, reste } from './format.ts'
 import type { VenteDeGestion } from './vente.ts'
 
 const ETATS = { preparee: 'Préparée', ouverte: 'Ouverte', fermee: 'Fermée' }
+
+type Geste = 'Ouvrir' | 'Rouvrir' | 'Fermer' | 'Supprimer'
+
+const GESTES: Record<Geste, { action: ActionVente; question: string; faite: string }> = {
+  Ouvrir: {
+    action: 'ouverture',
+    question: 'Ouvrir cette vente ? Les clients pourront commander. Elle ne pourra plus être supprimée.',
+    faite: 'La vente est ouverte : les clients peuvent commander.',
+  },
+  Rouvrir: {
+    action: 'ouverture',
+    question: 'Rouvrir cette vente ? Les clients pourront de nouveau commander.',
+    faite: 'La vente est rouverte : les clients peuvent commander.',
+  },
+  Fermer: {
+    action: 'fermeture',
+    question:
+      'Fermer cette vente ? Les clients ne pourront plus commander ni annuler. Leurs commandes sont gardées.',
+    faite: 'La vente est fermée. Ses commandes sont gardées.',
+  },
+  Supprimer: {
+    action: 'suppression',
+    question: 'Supprimer cette vente ? Il faudra la refaire pour la retrouver.',
+    faite: 'La vente est supprimée.',
+  },
+}
+
+/** Le serveur vérifie de nouveau : ici, on évite seulement de proposer un geste impossible. */
+function gestes({ etat, limitePassee }: VenteDeGestion): Geste[] {
+  if (etat === 'ouverte') return ['Fermer']
+  if (etat === 'fermee') return limitePassee ? [] : ['Rouvrir']
+  return limitePassee ? ['Supprimer'] : ['Ouvrir', 'Supprimer']
+}
 
 /** Les ventes de Chaze, la plus récente en premier. `fermee` : la session a expiré (R14). */
 export function Ventes({ fermee }: { fermee: () => void }) {
   // null tant que la réponse n'est pas arrivée.
   const [ventes, setVentes] = useState<VenteDeGestion[] | 'erreur' | null>(null)
   const [essai, setEssai] = useState(0)
+  // Une seule question à la fois, pour une seule action à la fois.
+  const [question, setQuestion] = useState<{ id: number; geste: Geste } | null>(null)
+  const [envoi, setEnvoi] = useState(false)
+  const [echec, setEchec] = useState(false)
+  const [annonce, setAnnonce] = useState<{ texte: string; refus: boolean } | null>(null)
+  const enCours = useRef(false)
   const titre = useRef<HTMLHeadingElement>(null)
+  const phrase = useRef<HTMLParagraphElement>(null)
 
   useEffect(() => {
     // Une réponse arrivée après le départ de la page est ignorée.
@@ -25,6 +65,11 @@ export function Ventes({ fermee }: { fermee: () => void }) {
     }
   }, [essai])
 
+  // Le résultat reçoit le focus : la vente touchée a pu changer de boutons, ou disparaître.
+  useLayoutEffect(() => {
+    if (annonce) phrase.current?.focus()
+  }, [annonce])
+
   function reessayer() {
     // Le bouton va disparaître : le titre garde le focus.
     titre.current?.focus()
@@ -32,11 +77,45 @@ export function Ventes({ fermee }: { fermee: () => void }) {
     setEssai((n) => n + 1)
   }
 
+  function choisir(id: number, geste: Geste | null) {
+    if (enCours.current) return
+    setQuestion(geste && { id, geste })
+    setEchec(false)
+    setAnnonce(null)
+  }
+
+  async function confirmer(id: number, geste: Geste) {
+    if (enCours.current) return
+    enCours.current = true
+    setEnvoi(true)
+    setEchec(false)
+    const resultat = await agirSurVente(id, GESTES[geste].action)
+    if (resultat.etat === 'fermee') return fermee()
+    if (resultat.etat === 'erreur') {
+      setEchec(true)
+    } else {
+      const refus = resultat.etat === 'refusee'
+      setQuestion(null)
+      setAnnonce({ texte: refus ? resultat.message : GESTES[geste].faite, refus })
+      // Après un refus, la liste affichée n'est plus à jour : une autre personne a pu agir.
+      const lecture = refus ? await lireVentes() : resultat
+      if (lecture.etat === 'fermee') return fermee()
+      if (lecture.etat === 'ventes') setVentes(lecture.ventes)
+    }
+    enCours.current = false
+    setEnvoi(false)
+  }
+
   return (
     <>
       <h2 ref={titre} tabIndex={-1}>
         Les ventes
       </h2>
+      {annonce && (
+        <p ref={phrase} tabIndex={-1} className={annonce.refus ? 'alerte' : 'note'}>
+          {annonce.texte}
+        </p>
+      )}
       {ventes === null && (
         <p role="status" className="note attente">
           Chargement…
@@ -56,7 +135,15 @@ export function Ventes({ fermee }: { fermee: () => void }) {
       {Array.isArray(ventes) && ventes.length > 0 && (
         <ul className="ventes">
           {ventes.map((vente) => (
-            <LigneVente key={vente.id} vente={vente} />
+            <LigneVente
+              key={vente.id}
+              vente={vente}
+              geste={question?.id === vente.id ? question.geste : null}
+              envoi={envoi}
+              echec={echec}
+              choisir={(geste) => choisir(vente.id, geste)}
+              confirmer={(geste) => void confirmer(vente.id, geste)}
+            />
           ))}
         </ul>
       )}
@@ -64,10 +151,37 @@ export function Ventes({ fermee }: { fermee: () => void }) {
   )
 }
 
-function LigneVente({ vente }: { vente: VenteDeGestion }) {
+type ProprietesLigne = {
+  vente: VenteDeGestion
+  /** Le geste à confirmer pour cette vente, ou null. */
+  geste: Geste | null
+  envoi: boolean
+  echec: boolean
+  choisir: (geste: Geste | null) => void
+  confirmer: (geste: Geste) => void
+}
+
+function LigneVente({ vente, geste, envoi, echec, choisir, confirmer }: ProprietesLigne) {
+  const question = useRef<HTMLParagraphElement>(null)
+  const boutons = useRef<Partial<Record<Geste, HTMLButtonElement | null>>>({})
+  const quitte = useRef<Geste | null>(null)
+
+  // La question reçoit le focus, pour être lue. Après « Non », il revient au bouton touché.
+  useLayoutEffect(() => {
+    if (geste) question.current?.focus()
+    else if (quitte.current) boutons.current[quitte.current]?.focus()
+    quitte.current = null
+  }, [geste])
+
+  function refuser() {
+    quitte.current = geste
+    choisir(null)
+  }
+
+  const possibles = gestes(vente)
   return (
     <li>
-      <h3>
+      <h3 id={`vente-${vente.id}`}>
         {vente.plat} <span className={vente.etat === 'ouverte' ? 'ouverte' : undefined}>{ETATS[vente.etat]}</span>
       </h3>
       <p>{majuscule(jourDeVente(vente.dateVente))}</p>
@@ -75,6 +189,53 @@ function LigneVente({ vente }: { vente: VenteDeGestion }) {
       <p className="petit">
         {vente.limitePassee ? 'Date limite passée' : 'Date limite'} : {limite(vente.dateLimite)}
       </p>
+      {geste && (
+        <>
+          <p ref={question} tabIndex={-1} className="question">
+            {GESTES[geste].question}
+          </p>
+          <div className="choix">
+            <button
+              type="button"
+              className="bouton"
+              aria-disabled={envoi || undefined}
+              onClick={() => confirmer(geste)}
+            >
+              {envoi ? 'Envoi…' : echec ? 'Réessayer' : `Oui, ${geste.toLowerCase()}`}
+            </button>
+            {/* Dès l'envoi, c'est peut-être déjà fait : on ne propose plus d'y renoncer. */}
+            {!envoi && !echec && (
+              <button type="button" className="bouton" onClick={refuser}>
+                Non
+              </button>
+            )}
+          </div>
+          {echec && (
+            <p role="alert" className="alerte">
+              Ce n’est peut-être pas passé. Vérifiez votre réseau, puis réessayez.
+            </p>
+          )}
+        </>
+      )}
+      {!geste && possibles.length > 0 && (
+        <div className="choix">
+          {possibles.map((possible) => (
+            <button
+              key={possible}
+              ref={(bouton) => {
+                boutons.current[possible] = bouton
+              }}
+              type="button"
+              className="bouton"
+              aria-describedby={`vente-${vente.id}`}
+              aria-disabled={envoi || undefined}
+              onClick={() => choisir(possible)}
+            >
+              {possible}
+            </button>
+          ))}
+        </div>
+      )}
     </li>
   )
 }

@@ -73,7 +73,7 @@ export type Envoi =
  * réessaie avec la même clé, et le serveur ne l'enregistre qu'une fois (R17).
  */
 export async function envoyerCommande(demande: Demande, delaiMs?: number): Promise<Envoi> {
-  const envoi = await poster('/api/commandes', enJson(demande), delaiMs)
+  const envoi = await envoyer('/api/commandes', enJson(demande), delaiMs)
   if (envoi.etat !== 'recue') return envoi
   return estCommande(envoi.corps)
     ? { etat: 'enregistree', commande: envoi.corps }
@@ -93,7 +93,7 @@ export async function annulerCommande(
   jeton: string,
   delaiMs?: number,
 ): Promise<ResultatAnnulation> {
-  const envoi = await poster(`/api/commandes/${jeton}/annulation`, {}, delaiMs)
+  const envoi = await envoyer(`/api/commandes/${jeton}/annulation`, {}, delaiMs)
   if (envoi.etat !== 'recue') return envoi
   return estCommandeVue(envoi.corps) && envoi.corps.etat === 'annulee'
     ? { etat: 'annulee', commande: envoi.corps }
@@ -116,7 +116,7 @@ export async function lireSession(delaiMs?: number): Promise<Session> {
 export async function seConnecter(
   motDePasse: string,
 ): Promise<{ etat: 'ouverte' } | Refus | { etat: 'erreur' }> {
-  const envoi = await poster('/api/gestion/connexion', enJson({ motDePasse }))
+  const envoi = await envoyer('/api/gestion/connexion', enJson({ motDePasse }))
   if (envoi.etat !== 'recue') return envoi
   const ouverte = estObjet(envoi.corps) && envoi.corps.connecte === true
   return { etat: ouverte ? 'ouverte' : 'erreur' }
@@ -124,7 +124,7 @@ export async function seConnecter(
 
 /** Renvoie false si la session est peut-être encore ouverte. Un refus veut dire qu'elle ne l'est plus. */
 export async function seDeconnecter(): Promise<boolean> {
-  const envoi = await poster('/api/gestion/deconnexion', {})
+  const envoi = await envoyer('/api/gestion/deconnexion', {})
   if (envoi.etat === 'refusee') return envoi.code === 'CONNEXION_REQUISE'
   return envoi.etat === 'recue' && estObjet(envoi.corps) && envoi.corps.connecte === false
 }
@@ -156,14 +156,14 @@ async function demander(adresse: string, options: RequestInit, delaiMs = 15_000)
   }
 }
 
-/** Un POST vers l'API : la réponse reçue, un refus avec son message, ou une erreur. */
-async function poster(
+/** Un POST vers l'API, sauf autre méthode : la réponse reçue, un refus avec son message, ou une erreur. */
+async function envoyer(
   adresse: string,
   options: RequestInit,
   delaiMs?: number,
 ): Promise<{ etat: 'recue'; corps: unknown } | Refus | { etat: 'erreur' }> {
   try {
-    const { reponse, corps } = await demander(adresse, { ...options, method: 'POST' }, delaiMs)
+    const { reponse, corps } = await demander(adresse, { method: 'POST', ...options }, delaiMs)
     if (reponse.ok) return { etat: 'recue', corps }
     if (reponse.status < 500 && estObjet(corps)) {
       const { code, message } = corps
@@ -182,15 +182,34 @@ export type LectureVentes =
   | { etat: 'fermee' }
   | { etat: 'erreur' }
 
+const VENTES = '/api/gestion/ventes'
+
 /** Lit toutes les ventes. « fermee » veut dire que la session a expiré (R14). */
 export async function lireVentes(delaiMs?: number): Promise<LectureVentes> {
   try {
-    const { reponse, corps } = await demander('/api/gestion/ventes', {}, delaiMs)
+    const { reponse, corps } = await demander(VENTES, {}, delaiMs)
     if (reponse.status === 401) return { etat: 'fermee' }
     return reponse.ok ? enVentes(corps) : { etat: 'erreur' }
   } catch {
     return { etat: 'erreur' }
   }
+}
+
+export type ActionVente = 'ouverture' | 'fermeture' | 'suppression'
+
+/** Ouvre, ferme ou supprime une vente. Le serveur renvoie la liste à jour. */
+export async function agirSurVente(
+  id: number,
+  action: ActionVente,
+  delaiMs?: number,
+): Promise<LectureVentes | Refus> {
+  const envoi =
+    action === 'suppression'
+      ? await envoyer(`${VENTES}/${id}`, { method: 'DELETE' }, delaiMs)
+      : await envoyer(`${VENTES}/${id}/${action}`, {}, delaiMs)
+  if (envoi.etat === 'recue') return enVentes(envoi.corps)
+  const expiree = envoi.etat === 'refusee' && envoi.code === 'CONNEXION_REQUISE'
+  return expiree ? { etat: 'fermee' } : envoi
 }
 
 const enVentes = (corps: unknown): LectureVentes =>
