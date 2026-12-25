@@ -61,6 +61,9 @@ export function partsRestantes(parts: number) {
   return parts === 1 ? `1${_}part restante` : `${parts}${_}parts restantes`
 }
 
+/** Pour Chaze : 12 sur 20 donne « Reste 12 parts sur 20 » (R02). */
+export const reste = (parts: number, total: number) => `Reste ${enParts(parts)} sur ${total}`
+
 /** R11 : le prix de la livraison, et quand elle est offerte. */
 export function livraison({ fraisXpf, offerteDes }: Livraison) {
   if (fraisXpf === 0) return 'Livraison offerte vers Fare et Parea.'

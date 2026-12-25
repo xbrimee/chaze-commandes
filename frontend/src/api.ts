@@ -1,6 +1,6 @@
 import type { Demande } from './commande.ts'
 import type { Remise } from './panier.ts'
-import type { Vente } from './vente.ts'
+import type { Vente, VenteDeGestion } from './vente.ts'
 
 export type Lecture = { etat: 'vente'; vente: Vente } | { etat: 'aucune' } | { etat: 'erreur' }
 
@@ -177,11 +177,33 @@ async function poster(
   }
 }
 
+export type LectureVentes =
+  | { etat: 'ventes'; ventes: VenteDeGestion[] }
+  | { etat: 'fermee' }
+  | { etat: 'erreur' }
+
+/** Lit toutes les ventes. « fermee » veut dire que la session a expiré (R14). */
+export async function lireVentes(delaiMs?: number): Promise<LectureVentes> {
+  try {
+    const { reponse, corps } = await demander('/api/gestion/ventes', {}, delaiMs)
+    if (reponse.status === 401) return { etat: 'fermee' }
+    return reponse.ok ? enVentes(corps) : { etat: 'erreur' }
+  } catch {
+    return { etat: 'erreur' }
+  }
+}
+
+const enVentes = (corps: unknown): LectureVentes =>
+  Array.isArray(corps) && corps.every(estVenteDeGestion)
+    ? { etat: 'ventes', ventes: corps }
+    : { etat: 'erreur' }
+
 type Objet = Record<string, unknown>
 
 const estObjet = (valeur: unknown): valeur is Objet => typeof valeur === 'object' && valeur !== null
 const estEntier = (valeur: unknown) => Number.isInteger(valeur) && (valeur as number) >= 0
 const estDate = (valeur: unknown) => typeof valeur === 'string' && !Number.isNaN(Date.parse(valeur))
+const estJour = (valeur: unknown) => estDate(valeur) && /^\d{4}-\d{2}-\d{2}$/.test(valeur as string)
 
 /** Vérifie tout ce que la page lit, et seulement ça. */
 function estVente(corps: unknown): corps is Vente {
@@ -189,8 +211,7 @@ function estVente(corps: unknown): corps is Vente {
   const { livraison, formules } = corps
   return (
     typeof corps.plat === 'string' &&
-    typeof corps.dateVente === 'string' &&
-    /^\d{4}-\d{2}-\d{2}$/.test(corps.dateVente) &&
+    estJour(corps.dateVente) &&
     estDate(corps.dateLimite) &&
     estEntier(corps.partsRestantes) &&
     typeof corps.commandesOuvertes === 'boolean' &&
@@ -205,6 +226,19 @@ function estVente(corps: unknown): corps is Vente {
     )
   )
 }
+
+const ETATS_VENTE = new Set(['preparee', 'ouverte', 'fermee'])
+
+const estVenteDeGestion = (vente: unknown): vente is VenteDeGestion =>
+  estObjet(vente) &&
+  estEntier(vente.id) &&
+  typeof vente.plat === 'string' &&
+  estJour(vente.dateVente) &&
+  estDate(vente.dateLimite) &&
+  ETATS_VENTE.has(vente.etat as string) &&
+  estEntier(vente.partsRestantes) &&
+  estEntier(vente.partsTotal) &&
+  typeof vente.limitePassee === 'boolean'
 
 function estCommande(corps: unknown): corps is CommandeEnregistree {
   return (
@@ -239,8 +273,7 @@ function estCommandeVue(corps: unknown): corps is CommandeVue {
     estEntier(corps.fraisLivraisonXpf) &&
     estEntier(corps.totalXpf) &&
     typeof vente.plat === 'string' &&
-    typeof vente.dateVente === 'string' &&
-    /^\d{4}-\d{2}-\d{2}$/.test(vente.dateVente) &&
+    estJour(vente.dateVente) &&
     estDate(vente.dateLimite) &&
     lignes.every(
       (ligne: unknown) =>
