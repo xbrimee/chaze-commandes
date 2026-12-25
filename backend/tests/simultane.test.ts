@@ -190,17 +190,17 @@ describe.skipIf(!adresse && !process.env.CI)('Des commandes au même instant', (
 
       const { resultats } = await base.transaction(async (connexion) => {
         await connexion.query('SELECT id FROM commande FOR UPDATE')
-        const enCours: Promise<unknown>[] = []
+        const enCours: Promise<PromiseSettledResult<unknown>[]>[] = []
         // L'un après l'autre devant la commande bloquée : la base les sert dans cet ordre.
         for (const geste of gestes) {
-          enCours.push(geste())
+          enCours.push(Promise.allSettled([geste()]))
           await expect.poll(compterEnAttente, { timeout: 20_000 }).toBe(enCours.length)
         }
-        return { resultats: Promise.allSettled(enCours) }
+        return { resultats: Promise.all(enCours) }
       })
 
       const annulee = premier === 'le client annule'
-      expect(await resultats).toMatchObject([
+      expect((await resultats).flat()).toMatchObject([
         { status: 'fulfilled' },
         { reason: { code: annulee ? 'COMMANDE_ANNULEE' : 'ANNULATION_IMPOSSIBLE' } },
       ])
