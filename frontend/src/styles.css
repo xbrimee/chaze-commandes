@@ -591,24 +591,25 @@ fieldset {
   margin-top: 14px;
 }
 
-/* Les ventes de la gestion : le plat et son état, puis ce qu'il faut savoir, puis les boutons. */
-.ventes {
+/* Les ventes et les commandes de la gestion : un nom et son état, puis ce qu'il faut savoir. */
+.liste {
   margin-top: 14px;
   padding: 0;
   list-style: none;
 }
 
-.ventes li {
+.liste li {
   padding: 16px 0;
   border-top: 1px solid var(--filet);
   line-height: 1.4;
 }
 
-.ventes li:last-child {
+.liste li:last-child {
   border-bottom: 1px solid var(--filet);
 }
 
-.ventes h3 {
+.liste h3,
+.liste h4 {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
@@ -618,28 +619,38 @@ fieldset {
   overflow-wrap: anywhere;
 }
 
-.ventes h3 span {
+.liste span {
   flex: none;
   font-size: 14.5px;
   font-style: italic;
   color: var(--cendre);
 }
 
-.ventes h3 .ouverte {
+.liste .actuel {
   color: var(--lin);
 }
 
-.ventes .question {
+.liste .question {
   margin-top: 14px;
 }
 
-.ventes .bouton {
+.liste .bouton {
   margin-top: 0;
 }
 
-.ventes .bouton[aria-disabled='true'] {
+.liste .bouton[aria-disabled='true'] {
   color: var(--cendre);
   cursor: default;
+}
+
+/* Un nom ou un endroit très long passe à la ligne. */
+.liste p {
+  overflow-wrap: anywhere;
+}
+
+.partie {
+  margin-top: 28px;
+  font: 300 22px / 1.2 News, serif;
 }
 
 /* La préparation d'une vente : deux champs côte à côte quand ils vont ensemble. */
@@ -689,6 +700,12 @@ fieldset {
 @media (pointer: coarse) {
   .montrer,
   .retour {
+    min-height: 44px;
+  }
+
+  .appel {
+    display: inline-flex;
+    align-items: center;
     min-height: 44px;
   }
 }

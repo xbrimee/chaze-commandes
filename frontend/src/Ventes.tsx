@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { agirSurVente, lireVentes, type ActionVente } from './api.ts'
+import { Commandes } from './Commandes.tsx'
 import { jourDeVente, limite, majuscule, reste } from './format.ts'
 import { NouvelleVente, type Brouillon } from './NouvelleVente.tsx'
 import { saisieDepuis } from './saisie-vente.ts'
@@ -58,6 +59,8 @@ export function Ventes({ saisie, modifier, fermee }: ProprietesVentes) {
   const [question, setQuestion] = useState<{ id: number; geste: Geste } | null>(null)
   const [envoi, setEnvoi] = useState(false)
   const [echec, setEchec] = useState(false)
+  // La vente dont on regarde les commandes, ou null.
+  const [regardee, setRegardee] = useState<VenteDeGestion | null>(null)
   const [annonce, setAnnonce] = useState<{ texte: string; refus: boolean } | null>(null)
   const enCours = useRef(false)
   const titre = useRef<HTMLHeadingElement>(null)
@@ -82,11 +85,11 @@ export function Ventes({ saisie, modifier, fermee }: ProprietesVentes) {
     if (annonce) phrase.current?.focus()
   }, [annonce])
 
-  // De retour du formulaire, le titre de la liste reçoit le focus.
+  // De retour du formulaire ou des commandes, le titre de la liste reçoit le focus.
   useLayoutEffect(() => {
-    if (!saisie && revient.current) titre.current?.focus()
+    if (!saisie && !regardee && revient.current) titre.current?.focus()
     revient.current = false
-  }, [saisie])
+  }, [saisie, regardee])
 
   function relire() {
     setVentes(null)
@@ -99,11 +102,12 @@ export function Ventes({ saisie, modifier, fermee }: ProprietesVentes) {
     relire()
   }
 
-  /** Ferme le formulaire. Une réponse perdue a pu créer la vente : la liste est relue. */
+  /** Revient à la liste, relue : une réponse perdue a pu créer une vente, et un client commander. */
   function revenir(texte?: string) {
     revient.current = !texte
     setAnnonce(texte ? { texte, refus: false } : null)
     modifier(null)
+    setRegardee(null)
     relire()
   }
 
@@ -112,6 +116,13 @@ export function Ventes({ saisie, modifier, fermee }: ProprietesVentes) {
     setQuestion(null)
     setEchec(false)
     modifier(saisieDepuis(derniere))
+  }
+
+  function regarder(vente: VenteDeGestion) {
+    if (enCours.current) return
+    setQuestion(null)
+    setEchec(false)
+    setRegardee(vente)
   }
 
   function choisir(id: number, geste: Geste | null) {
@@ -158,6 +169,8 @@ export function Ventes({ saisie, modifier, fermee }: ProprietesVentes) {
     )
   }
 
+  if (regardee) return <Commandes vente={regardee} revenir={() => revenir()} fermee={fermee} />
+
   return (
     <>
       <h2 ref={titre} tabIndex={-1}>
@@ -195,7 +208,7 @@ export function Ventes({ saisie, modifier, fermee }: ProprietesVentes) {
       )}
       {Array.isArray(ventes) && ventes.length === 0 && <p className="note">Aucune vente pour le moment.</p>}
       {Array.isArray(ventes) && ventes.length > 0 && (
-        <ul className="ventes">
+        <ul className="liste">
           {ventes.map((vente) => (
             <LigneVente
               key={vente.id}
@@ -203,6 +216,7 @@ export function Ventes({ saisie, modifier, fermee }: ProprietesVentes) {
               geste={question?.id === vente.id ? question.geste : null}
               envoi={envoi}
               echec={echec}
+              regarder={() => regarder(vente)}
               choisir={(geste) => choisir(vente.id, geste)}
               confirmer={(geste) => void confirmer(vente.id, geste)}
             />
@@ -219,11 +233,12 @@ type ProprietesLigne = {
   geste: Geste | null
   envoi: boolean
   echec: boolean
+  regarder: () => void
   choisir: (geste: Geste | null) => void
   confirmer: (geste: Geste) => void
 }
 
-function LigneVente({ vente, geste, envoi, echec, choisir, confirmer }: ProprietesLigne) {
+function LigneVente({ vente, geste, envoi, echec, regarder, choisir, confirmer }: ProprietesLigne) {
   const question = useRef<HTMLParagraphElement>(null)
   const boutons = useRef<Partial<Record<Geste, HTMLButtonElement | null>>>({})
   const quitte = useRef<Geste | null>(null)
@@ -241,10 +256,12 @@ function LigneVente({ vente, geste, envoi, echec, choisir, confirmer }: Propriet
   }
 
   const possibles = gestes(vente)
+  // Une vente préparée n'a pas encore de commandes.
+  const aCommandes = vente.etat !== 'preparee'
   return (
     <li>
       <h3 id={`vente-${vente.id}`}>
-        {vente.plat} <span className={vente.etat === 'ouverte' ? 'ouverte' : undefined}>{ETATS[vente.etat]}</span>
+        {vente.plat} <span className={vente.etat === 'ouverte' ? 'actuel' : undefined}>{ETATS[vente.etat]}</span>
       </h3>
       <p>{majuscule(jourDeVente(vente.dateVente))}</p>
       <p>{reste(vente.partsRestantes, vente.partsTotal)}</p>
@@ -279,8 +296,19 @@ function LigneVente({ vente, geste, envoi, echec, choisir, confirmer }: Propriet
           )}
         </>
       )}
-      {!geste && possibles.length > 0 && (
+      {!geste && (
         <div className="choix">
+          {aCommandes && (
+            <button
+              type="button"
+              className="bouton"
+              aria-describedby={`vente-${vente.id}`}
+              aria-disabled={envoi || undefined}
+              onClick={regarder}
+            >
+              Voir les commandes
+            </button>
+          )}
           {possibles.map((possible) => (
             <button
               key={possible}

@@ -53,8 +53,12 @@ export function aPayer(remise: Remise) {
   return remise === 'maroe' ? 'À payer sur place' : 'À payer à la livraison'
 }
 
-/** 1 donne « 1 part », 3 donne « 3 parts ». */
-const enParts = (n: number) => `${n}${_}part${n > 1 ? 's' : ''}`
+/** 1 et « part » donnent « 1 part », 3 donne « 3 parts ». */
+export const compte = (n: number, mot: string) => `${n}${_}${mot}${n > 1 ? 's' : ''}`
+const enParts = (n: number) => compte(n, 'part')
+
+/** « 87000102 » donne « 87 00 01 02 » (R13). */
+export const telephone = (chiffres: string) => chiffres.replace(/\B(?=(\d{2})+$)/g, _)
 
 export function partsRestantes(parts: number) {
   if (parts === 0) return 'Plus de part'
