@@ -42,16 +42,23 @@ afterEach(() => {
 
 describe('La liste des ventes', () => {
   it('R02, R04 : montre chaque vente, son état, ses parts et sa date limite, dans l’ordre reçu', async () => {
-    await ouvrir(json([PREPAREE, OUVERTE, { ...FERMEE, id: 3, partsRestantes: 1, limitePassee: true }]))
+    // Un ordre différent des dates : c'est le serveur qui trie. La limite ne dépend pas de l'état.
+    await ouvrir(
+      json([
+        OUVERTE,
+        { ...PREPAREE, dateVente: '2027-01-15', limitePassee: true },
+        { ...FERMEE, id: 3, dateVente: '2027-01-01', partsRestantes: 1 },
+      ]),
+    )
 
     const textes = screen.getAllByRole('listitem').map((vente) =>
       [...vente.querySelectorAll('h3, p')].map((ligne) => ligne.textContent!.replaceAll('\u00a0', ' ')),
     )
-    const [jour, limite] = ['Vendredi 8 janvier', 'mercredi 6 janvier, 20 h']
+    const limite = 'mercredi 6 janvier, 20 h'
     expect(textes).toEqual([
-      ['Poulet citron Préparée', jour, 'Reste 20 parts sur 20', `Date limite : ${limite}`],
-      ['Porc au caramel Ouverte', jour, 'Reste 12 parts sur 20', `Date limite : ${limite}`],
-      ['Porc au caramel Fermée', jour, 'Reste 1 part sur 20', `Date limite passée : ${limite}`],
+      ['Porc au caramel Ouverte', 'Vendredi 8 janvier', 'Reste 12 parts sur 20', `Date limite : ${limite}`],
+      ['Poulet citron Préparée', 'Vendredi 15 janvier', 'Reste 20 parts sur 20', `Date limite passée : ${limite}`],
+      ['Porc au caramel Fermée', 'Vendredi 1 janvier', 'Reste 1 part sur 20', `Date limite : ${limite}`],
     ])
   })
 
@@ -65,7 +72,8 @@ describe('La liste des ventes', () => {
     ['sans réseau', COUPURE],
     ['en panne', json({ code: 'ERREUR_INTERNE', message: 'Un problème est survenu.' }, 500)],
     ['avec un état inconnu', json([{ ...OUVERTE, etat: 'perdue' }])],
-    ['avec un jour qui n’existe pas', json([{ ...OUVERTE, dateVente: '2027-13-45' }])],
+    ['avec un mois qui n’existe pas', json([{ ...OUVERTE, dateVente: '2027-13-01' }])],
+    ['avec un 30 février', json([{ ...OUVERTE, dateVente: '2027-02-30' }])],
   ])('propose de réessayer %s', async (_cas, reponse) => {
     await ouvrir(reponse, json([OUVERTE]))
     expect(screen.getByRole('alert').textContent).toMatch(/^Les ventes n’ont pas pu être chargées/)

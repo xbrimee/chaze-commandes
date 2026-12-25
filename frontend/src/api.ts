@@ -203,7 +203,9 @@ type Objet = Record<string, unknown>
 const estObjet = (valeur: unknown): valeur is Objet => typeof valeur === 'object' && valeur !== null
 const estEntier = (valeur: unknown) => Number.isInteger(valeur) && (valeur as number) >= 0
 const estDate = (valeur: unknown) => typeof valeur === 'string' && !Number.isNaN(Date.parse(valeur))
-const estJour = (valeur: unknown) => estDate(valeur) && /^\d{4}-\d{2}-\d{2}$/.test(valeur as string)
+// « 2027-02-30 » deviendrait le 2 mars : le jour relu doit être celui qui a été reçu.
+const estJour = (valeur: unknown) =>
+  estDate(valeur) && new Date(valeur as string).toISOString().slice(0, 10) === valeur
 
 /** Vérifie tout ce que la page lit, et seulement ça. */
 function estVente(corps: unknown): corps is Vente {
