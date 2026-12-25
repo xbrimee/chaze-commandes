@@ -324,7 +324,8 @@ button {
 }
 
 /* Le titre reçoit le focus à chaque étape, pour les lecteurs d'écran : pas de contour autour. */
-.titre:focus {
+.titre:focus,
+.carte h2:focus {
   outline: none;
 }
 
@@ -639,6 +640,49 @@ fieldset {
 .ventes .bouton[aria-disabled='true'] {
   color: var(--cendre);
   cursor: default;
+}
+
+/* La préparation d'une vente : deux champs côte à côte quand ils vont ensemble. */
+.nouvelle h2 {
+  font: 300 25px / 1.1 News, serif;
+  letter-spacing: -0.012em;
+}
+
+.duo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 112px;
+  gap: 0 16px;
+}
+
+.duo.egal {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.nouvelle fieldset {
+  margin-top: 28px;
+  padding-top: 16px;
+  border-top: 1px solid var(--filet);
+}
+
+.nouvelle legend {
+  padding: 0;
+  float: left;
+  width: 100%;
+  font-size: 19px;
+}
+
+.nouvelle legend + * {
+  clear: both;
+}
+
+/* Le formulaire est long : le bouton reste à la fin, sans cacher les champs. */
+.nouvelle .suite {
+  position: static;
+}
+
+/* Une date se lit à gauche, comme les autres champs, aussi sur un iPhone. */
+.champ input::-webkit-date-and-time-value {
+  text-align: left;
 }
 
 /* Au doigt, de quoi viser sans se tromper. */
