@@ -56,6 +56,7 @@ Les tests de `simultane.test.ts` demandent un PostgreSQL complet, dont l'adresse
 | `GET /api/gestion/ventes/:id/commandes` | les commandes de cette vente, dans l'ordre d'arrivée, avec les données des clients ; sinon un 404 |
 | `POST /api/gestion/commandes/:id/remise` | les commandes de la vente à jour, celle-ci remise au client ; sinon un refus |
 | `POST /api/gestion/commandes/:id/attente` | les commandes de la vente à jour, celle-ci de nouveau à remettre ; sinon un refus |
+| `POST /api/gestion/commandes/:id/annulation` | les commandes de la vente à jour, celle-ci annulée et ses parts rendues ; sinon un refus |
 | `DELETE /api/gestion/ventes/:id` | la liste à jour, sans cette vente préparée ; sinon un refus |
 
 Toute adresse sous `/api/gestion/`, sauf la connexion, demande une session, même si elle n'existe pas (R14). Le cookie est `Secure` : il marche en HTTPS, et en HTTP seulement sur `localhost`.
