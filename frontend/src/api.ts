@@ -40,6 +40,14 @@ export type CommandeVue = {
   vente: { plat: string; dateVente: string; dateLimite: string }
 }
 
+/** Une commande vue par Chaze. Les données du client sont null une fois effacées (R15). */
+export type CommandeDeGestion = Omit<CommandeVue, 'jeton' | 'annulable' | 'vente'> & {
+  id: number
+  nomClient: string | null
+  telephone: string | null
+  lieuDepose: string | null
+}
+
 export type LectureCommande =
   | { etat: 'commande'; commande: CommandeVue }
   | { etat: 'inconnue' }
@@ -197,6 +205,24 @@ export async function lireVentes(delaiMs?: number): Promise<LectureVentes> {
   }
 }
 
+export type LectureCommandes =
+  | { etat: 'commandes'; commandes: CommandeDeGestion[] }
+  | { etat: 'fermee' }
+  | { etat: 'erreur' }
+
+/** Lit les commandes d'une vente. « fermee » veut dire que la session a expiré (R14). */
+export async function lireCommandes(venteId: number, delaiMs?: number): Promise<LectureCommandes> {
+  try {
+    const { reponse, corps } = await demander(`${VENTES}/${venteId}/commandes`, {}, delaiMs)
+    if (reponse.status === 401) return { etat: 'fermee' }
+    return reponse.ok && Array.isArray(corps) && corps.every(estCommandeDeGestion)
+      ? { etat: 'commandes', commandes: corps }
+      : { etat: 'erreur' }
+  } catch {
+    return { etat: 'erreur' }
+  }
+}
+
 export type ActionVente = 'ouverture' | 'fermeture' | 'suppression'
 
 /** Ouvre, ferme ou supprime une vente. Le serveur renvoie la liste à jour. */
@@ -304,19 +330,38 @@ const ETATS = new Set(['enregistree', 'prete', 'remise', 'annulee'])
 const REMISES = new Set(['maroe', 'fare', 'parea'])
 
 function estCommandeVue(corps: unknown): corps is CommandeVue {
-  if (!estObjet(corps) || !estObjet(corps.vente) || !Array.isArray(corps.lignes)) return false
-  const { vente, lignes } = corps
+  if (!estCommandeDecrite(corps) || !estObjet(corps.vente)) return false
+  const { vente } = corps
   return (
     typeof corps.jeton === 'string' &&
-    ETATS.has(corps.etat as string) &&
-    REMISES.has(corps.remise as string) &&
     typeof corps.annulable === 'boolean' &&
-    estEntier(corps.fraisLivraisonXpf) &&
-    estEntier(corps.totalXpf) &&
     typeof vente.plat === 'string' &&
     estJour(vente.dateVente) &&
-    estDate(vente.dateLimite) &&
-    lignes.every(
+    estDate(vente.dateLimite)
+  )
+}
+
+const estTexteOuNull = (valeur: unknown) => valeur === null || typeof valeur === 'string'
+
+const estCommandeDeGestion = (corps: unknown): corps is CommandeDeGestion =>
+  estCommandeDecrite(corps) &&
+  estEntier(corps.id) &&
+  estTexteOuNull(corps.nomClient) &&
+  estTexteOuNull(corps.telephone) &&
+  estTexteOuNull(corps.lieuDepose)
+
+/** Ce qu'une commande a en commun pour le client et pour la gestion. */
+function estCommandeDecrite(
+  corps: unknown,
+): corps is Omit<CommandeVue, 'jeton' | 'annulable' | 'vente'> & Objet {
+  return (
+    estObjet(corps) &&
+    ETATS.has(corps.etat as string) &&
+    REMISES.has(corps.remise as string) &&
+    estEntier(corps.fraisLivraisonXpf) &&
+    estEntier(corps.totalXpf) &&
+    Array.isArray(corps.lignes) &&
+    corps.lignes.every(
       (ligne: unknown) =>
         estObjet(ligne) &&
         estEntier(ligne.formuleId) &&

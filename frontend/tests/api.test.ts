@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { annulerCommande, creerVente, envoyerCommande, lireCommande, lireSession, lireVente, lireVentes } from '../src/api.ts'
+import { annulerCommande, creerVente, envoyerCommande, lireCommande, lireCommandes, lireSession, lireVente, lireVentes } from '../src/api.ts'
 import type { Demande } from '../src/commande.ts'
 import type { DemandeVente } from '../src/saisie-vente.ts'
 
@@ -245,6 +245,7 @@ describe.each([
   ['La commande d’un lien', () => lireCommande(JETON, 20), { etat: 'erreur' }],
   ['R14 : la session de la gestion', () => lireSession(20), 'erreur'],
   ['La liste des ventes', () => lireVentes(20), { etat: 'erreur' }],
+  ['Les commandes d’une vente', () => lireCommandes(7, 20), { etat: 'erreur' }],
 ])('%s', (_lecture, lire, erreur) => {
   it.each([
     ['la réponse', new Promise<Response>(() => {})],
