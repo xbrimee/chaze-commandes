@@ -10,14 +10,18 @@ const COUPURE = new TypeError('Failed to fetch')
 const bouton = (name: string) => screen.getByRole('button', { name })
 const champ = () => screen.getByLabelText<HTMLInputElement>('Mot de passe')
 
-/** Ouvre /gestion. La première réponse dit si l'appareil est connecté. */
+const ventes = vi.fn<typeof fetch>(async () => json([]))
+
+/** Ouvre /gestion, sans aucune vente. La première réponse dit si l'appareil est connecté. */
 async function ouvrir(...reponses: (Response | Error | Promise<Response>)[]) {
   const appels = vi.fn<typeof fetch>()
   for (const reponse of reponses) {
     if (reponse instanceof Error) appels.mockRejectedValueOnce(reponse)
     else appels.mockReturnValueOnce(Promise.resolve(reponse))
   }
-  vi.stubGlobal('fetch', appels)
+  vi.stubGlobal('fetch', (...appel: Parameters<typeof fetch>) =>
+    (appel[0] === '/api/gestion/ventes' ? ventes : appels)(...appel),
+  )
   render(<PageGestion />)
   await screen.findByRole('heading', { level: 1 })
   return appels
@@ -42,6 +46,14 @@ describe('La page /gestion', () => {
       '/api/gestion/session',
       '/api/gestion/connexion',
     ])
+  })
+
+  it('R14 : ramène à la connexion si la session expire avant la lecture des ventes', async () => {
+    ventes.mockResolvedValueOnce(FERMEE())
+    await ouvrir(OUVERTE())
+
+    expect(await screen.findByLabelText('Mot de passe')).toBeTruthy()
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }))
   })
 
   it('propose de réessayer si la page n’a pas pu se charger', async () => {

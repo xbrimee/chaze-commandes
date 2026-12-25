@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aPayer, jourDeVente, limite, livraison, partsRestantes, prix, rendezVous } from '../src/format.ts'
+import { aPayer, jourDeVente, limite, livraison, partsRestantes, prix, rendezVous, reste } from '../src/format.ts'
 
 // Une espace insécable garde « 1 000 F » ou « 20 h » sur une seule ligne.
 const _ = '\u00a0'
@@ -37,6 +37,16 @@ describe('Les parts restantes', () => {
     [0, 'Plus de part'],
   ])('%i part(s) : « %s »', (parts, attendu) => {
     expect(partsRestantes(parts)).toBe(attendu)
+  })
+})
+
+describe('Le stock vu par Chaze', () => {
+  it.each([
+    [12, `Reste 12${_}parts sur 20`],
+    [1, `Reste 1${_}part sur 20`],
+    [0, `Reste 0${_}part sur 20`],
+  ])('R02 : %i sur 20, « %s »', (parts, attendu) => {
+    expect(reste(parts, 20)).toBe(attendu)
   })
 })
 
