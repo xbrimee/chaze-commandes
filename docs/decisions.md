@@ -110,4 +110,4 @@ Chaze marque une commande quand le client a son plat. Un appui par erreur se cor
 
 Écarté : marquer d'abord la commande « prête ». Une vente a une vingtaine de parts, qui partent toutes le même jour : ce serait un appui de plus par commande, sans rien apprendre. L'état reste dans la base, et la page du client sait déjà le montrer.
 
-Accepté : une correction renvoyée bien plus tard peut effacer une remise faite entre-temps. Il faut que la première réponse se perde, puis qu'une autre personne marque la commande. La liste renvoyée montre le nouvel état, et un appui le corrige.
+Accepté : une correction renvoyée bien plus tard peut effacer une remise faite entre-temps. Il faut que la première réponse se perde, puis qu'une autre personne marque la commande. La liste renvoyée montre le nouvel état, et un appui le corrige. Le client ne pourrait annuler cette commande déjà servie qu'avant la date limite (R19), alors que les plats sont remis après.
