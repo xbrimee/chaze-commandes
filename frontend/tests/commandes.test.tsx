@@ -292,6 +292,33 @@ describe('Marquer une commande remise', () => {
     expect(bouton('Remettre en attente')).toBeTruthy()
   })
 
+  it('une liste lue pendant le geste est ignorée : après une coupure, réessayer ne le défait pas', async () => {
+    let couper = (_erreur: Error) => {}
+    const lent = new Promise<Response>((_resoudre, rejeter) => (couper = rejeter))
+    const { appels } = await ouvrir(json([LIVREE]), lent, json([{ ...LIVREE, etat: 'remise' }]))
+    fireEvent.click(bouton('Remise'))
+    await revenirSurLaPage()
+    await act(async () => couper(COUPURE))
+    expect(screen.getByRole('alert').textContent).toMatch(/^Ce n’est peut-être pas passé/)
+
+    fireEvent.click(within(screen.getByRole('listitem')).getByRole('button'))
+
+    expect(appels.mock.lastCall![0]).toBe('/api/gestion/commandes/1/remise')
+  })
+
+  it('R14 : une lecture dépassée par le geste dit quand même que la session a expiré', async () => {
+    let repondre = (_reponse: Response) => {}
+    const lente = new Promise<Response>((resoudre) => (repondre = resoudre))
+    const { fermee } = await ouvrir(json([LIVREE]), lente, json([{ ...LIVREE, etat: 'remise' }]))
+    await revenirSurLaPage()
+    fireEvent.click(bouton('Remise'))
+    await screen.findByRole('button', { name: 'Remettre en attente' })
+
+    await act(async () => repondre(EXPIREE()))
+
+    expect(fermee).toHaveBeenCalledOnce()
+  })
+
   it('R14 : ramène à la connexion si la session a expiré', async () => {
     const { fermee } = await ouvrir(json([LIVREE]), EXPIREE())
 
