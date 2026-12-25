@@ -10,7 +10,7 @@ export type Vente = {
 }
 
 /** Une vente vue par Chaze, telle que `GET /api/gestion/ventes` la renvoie. */
-export type VenteDeGestion = Pick<Vente, 'plat' | 'dateVente' | 'dateLimite' | 'partsRestantes'> & {
+export type VenteDeGestion = Omit<Vente, 'commandesOuvertes'> & {
   id: number
   etat: 'preparee' | 'ouverte' | 'fermee'
   partsTotal: number
