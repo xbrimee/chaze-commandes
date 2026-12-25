@@ -109,3 +109,5 @@ Accepté : on ne choisit pas le mot de passe, et on ne sait pas qui, dans l'équ
 Chaze marque une commande quand le client a son plat. Un appui par erreur se corrige : la commande redevient à remettre.
 
 Écarté : marquer d'abord la commande « prête ». Une vente a une vingtaine de parts, qui partent toutes le même jour : ce serait un appui de plus par commande, sans rien apprendre. L'état reste dans la base, et la page du client sait déjà le montrer.
+
+Accepté : une correction renvoyée bien plus tard peut effacer une remise faite entre-temps. Il faut que la première réponse se perde, puis qu'une autre personne marque la commande. La liste renvoyée montre le nouvel état, et un appui le corrige.
