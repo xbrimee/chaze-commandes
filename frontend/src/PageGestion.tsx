@@ -72,6 +72,13 @@ function Espace({ fermee }: { fermee: () => void }) {
   const [envoi, setEnvoi] = useState(false)
   const [echec, setEchec] = useState(false)
   const enCours = useRef(false)
+  const expiree = useRef(false)
+
+  /** La réponse d'une déconnexion efface le cookie : une nouvelle connexion attend qu'elle arrive. */
+  function expirer() {
+    if (enCours.current) expiree.current = true
+    else fermee()
+  }
 
   async function deconnecter() {
     if (enCours.current) return
@@ -81,13 +88,13 @@ function Espace({ fermee }: { fermee: () => void }) {
     const faite = await seDeconnecter()
     enCours.current = false
     setEnvoi(false)
-    if (faite) fermee()
+    if (faite || expiree.current) fermee()
     else setEchec(true)
   }
 
   return (
     <div className="carte">
-      <Ventes fermee={fermee} />
+      <Ventes fermee={expirer} />
       <button
         type="button"
         className="montrer"

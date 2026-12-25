@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PageGestion } from '../src/PageGestion.tsx'
 
@@ -76,6 +76,23 @@ describe('La page /gestion', () => {
     await waitFor(() => expect(champ().value).toBe(''))
     expect(appels.mock.calls[1]![0]).toBe('/api/gestion/deconnexion')
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }))
+  })
+
+  it.each([
+    ['réussit', json({ connecte: false })],
+    ['se perd', COUPURE],
+  ])('R14 : la session expire pendant une déconnexion qui %s, la connexion attend sa réponse', async (_cas, reponse) => {
+    let lire = (_reponse: Response) => {}
+    let repondre = (_reponse: Response | Promise<never>) => {}
+    ventes.mockReturnValueOnce(new Promise((resoudre) => (lire = resoudre)))
+    await ouvrir(OUVERTE(), new Promise<Response>((resoudre) => (repondre = resoudre)))
+    fireEvent.click(bouton('Se déconnecter'))
+
+    await act(async () => lire(FERMEE()))
+    expect(screen.queryByLabelText('Mot de passe')).toBeNull()
+
+    repondre(reponse instanceof Error ? Promise.reject(reponse) : reponse)
+    expect(await screen.findByLabelText('Mot de passe')).toBeTruthy()
   })
 
   it('R14 : dit que la déconnexion n’est peut-être pas passée après une coupure', async () => {
