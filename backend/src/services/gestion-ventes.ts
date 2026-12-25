@@ -28,6 +28,7 @@ const schema = (maintenant: Date) =>
   z
     .object(
       {
+        cleEnvoi: z.uuid(INCOMPLETE),
         plat: texte('Indiquez le plat.'),
         dateVente: z.iso.date('Indiquez le jour de la vente.'),
         // Un instant avec son décalage : l'heure ne dépend ni du téléphone, ni du serveur.
@@ -69,7 +70,10 @@ function signalerDoublons(formules: Partial<z.output<typeof formule>>[], context
   })
 }
 
-/** Prépare une vente, que les clients ne voient pas encore. Renvoie son numéro. */
+/**
+ * Prépare une vente, que les clients ne voient pas encore. Renvoie son numéro, le
+ * même pour un envoi reçu deux fois (R17).
+ */
 export async function preparerVente(base: Base, corps: unknown, maintenant: Date) {
   const vente = lireVente(corps, maintenant)
   // Une vente et ses formules ensemble, ou rien (R03).

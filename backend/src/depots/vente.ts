@@ -37,20 +37,29 @@ export async function trouverVenteOuverte(connexion: Connexion): Promise<VenteOu
 }
 
 export type NouvelleVente = Pick<VenteOuverte, 'plat' | 'dateVente' | 'dateLimite' | 'livraison'> & {
+  cleEnvoi: string
   parts: number
   formules: Omit<Formule, 'id'>[]
 }
 
-/** Enregistre une vente préparée, avec toutes ses parts et ses formules. Renvoie son numéro. */
+/**
+ * Enregistre une vente préparée, avec toutes ses parts et ses formules. Renvoie son
+ * numéro : pour un envoi déjà reçu, celui de la vente qu'il a créée (R17).
+ */
 export async function ajouterVente(connexion: Connexion, vente: NouvelleVente) {
-  const { plat, dateVente, dateLimite, parts, livraison, formules } = vente
+  const { cleEnvoi, plat, dateVente, dateLimite, parts, livraison, formules } = vente
   const { rows } = await connexion.query<{ id: number }>(
     `INSERT INTO vente (plat, date_vente, date_limite, parts_total, parts_restantes,
-                        frais_livraison_xpf, livraison_offerte_des)
-     VALUES ($1, $2, $3, $4, $4, $5, $6) RETURNING id`,
-    [plat, dateVente, dateLimite, parts, livraison.fraisXpf, livraison.offerteDes],
+                        frais_livraison_xpf, livraison_offerte_des, cle_envoi)
+     VALUES ($1, $2, $3, $4, $4, $5, $6, $7)
+     ON CONFLICT (cle_envoi) DO NOTHING RETURNING id`,
+    [plat, dateVente, dateLimite, parts, livraison.fraisXpf, livraison.offerteDes, cleEnvoi],
   )
-  const { id } = rows[0]!
+  if (!rows[0]) {
+    const deja = await connexion.query<{ id: number }>('SELECT id FROM vente WHERE cle_envoi = $1', [cleEnvoi])
+    return deja.rows[0]!.id
+  }
+  const { id } = rows[0]
   for (const { nom, prixXpf } of formules) {
     await connexion.query('INSERT INTO formule (vente_id, nom, prix_xpf) VALUES ($1, $2, $3)', [
       id,
