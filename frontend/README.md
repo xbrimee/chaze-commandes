@@ -27,7 +27,7 @@ Le site a trois pages : la commande d'un client, à `/commande/<jeton>` (D13), l
 | `src/PageGestion.tsx` | la page de Chaze : chargement, connexion, espace, erreur |
 | `src/Connexion.tsx` | le formulaire du mot de passe de la gestion |
 | `src/Ventes.tsx` | dans l'espace de gestion, la liste des ventes, et les boutons pour ouvrir, fermer et supprimer |
-| `src/Commandes.tsx` | dans l'espace de gestion, les commandes d'une vente, relues au retour sur la page |
+| `src/Commandes.tsx` | dans l'espace de gestion, les commandes d'une vente, relues au retour sur la page, et le bouton « Remise » |
 | `src/NouvelleVente.tsx` | dans l'espace de gestion, le formulaire pour préparer une vente |
 | `src/saisie-vente.ts` | la saisie d'une nouvelle vente, reprise de la dernière, et la demande envoyée au serveur |
 | `src/api.ts` | les appels à l'API |
