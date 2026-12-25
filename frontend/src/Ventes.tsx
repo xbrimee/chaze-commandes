@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { agirSurVente, lireVentes, type ActionVente } from './api.ts'
 import { Commandes } from './Commandes.tsx'
+import { Confirmation } from './Confirmation.tsx'
 import { jourDeVente, limite, majuscule, reste } from './format.ts'
 import { NouvelleVente, type Brouillon } from './NouvelleVente.tsx'
 import { saisieDepuis } from './saisie-vente.ts'
@@ -239,14 +240,12 @@ type ProprietesLigne = {
 }
 
 function LigneVente({ vente, geste, envoi, echec, regarder, choisir, confirmer }: ProprietesLigne) {
-  const question = useRef<HTMLParagraphElement>(null)
   const boutons = useRef<Partial<Record<Geste, HTMLButtonElement | null>>>({})
   const quitte = useRef<Geste | null>(null)
 
-  // La question reçoit le focus, pour être lue. Après « Non », il revient au bouton touché.
+  // Après « Non », le focus revient au bouton touché.
   useLayoutEffect(() => {
-    if (geste) question.current?.focus()
-    else if (quitte.current) boutons.current[quitte.current]?.focus()
+    if (!geste && quitte.current) boutons.current[quitte.current]?.focus()
     quitte.current = null
   }, [geste])
 
@@ -269,32 +268,14 @@ function LigneVente({ vente, geste, envoi, echec, regarder, choisir, confirmer }
         {vente.limitePassee ? 'Date limite passée' : 'Date limite'} : {limite(vente.dateLimite)}
       </p>
       {geste && (
-        <>
-          <p ref={question} tabIndex={-1} className="question">
-            {GESTES[geste].question}
-          </p>
-          <div className="choix">
-            <button
-              type="button"
-              className="bouton"
-              aria-disabled={envoi || undefined}
-              onClick={() => confirmer(geste)}
-            >
-              {envoi ? 'Envoi…' : echec ? 'Réessayer' : `Oui, ${geste.toLowerCase()}`}
-            </button>
-            {/* Dès l'envoi, c'est peut-être déjà fait : on ne propose plus d'y renoncer. */}
-            {!envoi && !echec && (
-              <button type="button" className="bouton" onClick={refuser}>
-                Non
-              </button>
-            )}
-          </div>
-          {echec && (
-            <p role="alert" className="alerte">
-              Ce n’est peut-être pas passé. Vérifiez votre réseau, puis réessayez.
-            </p>
-          )}
-        </>
+        <Confirmation
+          question={GESTES[geste].question}
+          oui={`Oui, ${geste.toLowerCase()}`}
+          envoi={envoi}
+          echec={echec}
+          confirmer={() => confirmer(geste)}
+          refuser={refuser}
+        />
       )}
       {!geste && (
         <div className="choix">
