@@ -172,7 +172,7 @@ export async function listerCommandes(connexion: Connexion, venteId: number) {
              FROM ligne l JOIN formule f ON f.id = l.formule_id
              WHERE l.commande_id = commande.id) AS lignes,
             frais_livraison_xpf AS "fraisLivraisonXpf", total_xpf AS "totalXpf"
-     FROM commande WHERE vente_id = $1 ORDER BY id`,
+     FROM commande WHERE vente_id = $1 ORDER BY creee_le, id`,
     [venteId],
   )
   return rows

@@ -105,6 +105,16 @@ describe('GET /api/gestion/ventes/:id/commandes', () => {
     ])
   })
 
+  it('suit l’heure d’arrivée, même si la base a enregistré les commandes dans un autre ordre', async () => {
+    await creerVente(base)
+    for (const nomClient of ['Client A', 'Client B', 'Client C']) await commander({ nomClient })
+    await base.exec(`UPDATE commande SET creee_le = creee_le - interval '1 second' WHERE id = 3`)
+
+    const commandes = (await (await demander('GET /ventes/1/commandes')).json()) as { id: number }[]
+
+    expect(commandes.map(({ id }) => id)).toEqual([3, 1, 2])
+  })
+
   it('R15 : une commande reste lisible sans les données du client', async () => {
     await creerVente(base)
     await commander()
