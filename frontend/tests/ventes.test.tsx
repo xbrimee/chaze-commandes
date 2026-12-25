@@ -94,7 +94,7 @@ describe('La liste des ventes', () => {
 describe('Ouvrir, fermer et supprimer une vente', () => {
   it.each([
     ['Ouvrir', PREPAREE, 'POST', '/2/ouverture', 'La vente est ouverte : les clients peuvent commander.'],
-    ['Rouvrir', FERMEE, 'POST', '/1/ouverture', 'La vente est rouverte : les clients peuvent commander.'],
+    ['Rouvrir', FERMEE, 'POST', '/1/ouverture', 'La vente est rouverte : les clients la voient de nouveau.'],
     ['Fermer', OUVERTE, 'POST', '/1/fermeture', 'La vente est fermée. Ses commandes sont gardées.'],
     ['Supprimer', PREPAREE, 'DELETE', '/2', 'La vente est supprimée.'],
   ])('R05 : « %s » demande une confirmation, puis montre la liste à jour', async (geste, vente, method, chemin, faite) => {
@@ -148,6 +148,30 @@ describe('Ouvrir, fermer et supprimer une vente', () => {
     await waitFor(() => expect(document.activeElement!.textContent).toBe(message))
     expect(await screen.findByRole('button', { name: 'Fermer' })).toBeTruthy()
     expect(document.activeElement!.textContent).toBe(message)
+  })
+
+  it('R05 : après un refus, prévient aussi si la liste n’a pas pu être relue', async () => {
+    const message = 'Une autre vente est ouverte : fermez-la avant.'
+    await ouvrir(json([PREPAREE]), json({ code: 'VENTE_DEJA_OUVERTE', message }, 409), COUPURE, json([OUVERTE]))
+    fireEvent.click(bouton('Ouvrir'))
+    fireEvent.click(bouton('Oui, ouvrir'))
+
+    expect((await screen.findByRole('alert')).textContent).toMatch(/^Les ventes n’ont pas pu être chargées/)
+    expect(screen.getByText(message)).toBeTruthy()
+    fireEvent.click(bouton('Réessayer'))
+
+    expect(await screen.findByRole('button', { name: 'Fermer' })).toBeTruthy()
+  })
+
+  it('annonce une suppression réussie, même si sa première réponse s’est perdue', async () => {
+    const inconnue = json({ code: 'VENTE_INCONNUE', message: 'Cette vente n’existe pas, ou plus.' }, 404)
+    await ouvrir(json([PREPAREE]), COUPURE, inconnue, json([]))
+    fireEvent.click(bouton('Supprimer'))
+    fireEvent.click(bouton('Oui, supprimer'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Réessayer' }))
+
+    await waitFor(() => expect(document.activeElement!.textContent).toBe('La vente est supprimée.'))
+    expect(await screen.findByText('Aucune vente pour le moment.')).toBeTruthy()
   })
 
   it('après une coupure, propose de réessayer sans dire que rien n’a changé', async () => {

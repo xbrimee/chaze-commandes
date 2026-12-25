@@ -15,8 +15,9 @@ const GESTES: Record<Geste, { action: ActionVente; question: string; faite: stri
   },
   Rouvrir: {
     action: 'ouverture',
-    question: 'Rouvrir cette vente ? Les clients pourront de nouveau commander.',
-    faite: 'La vente est rouverte : les clients peuvent commander.',
+    // Elle est peut-être épuisée : on ne promet pas de nouvelles commandes.
+    question: 'Rouvrir cette vente ? Les clients la verront de nouveau sur le site.',
+    faite: 'La vente est rouverte : les clients la voient de nouveau.',
   },
   Fermer: {
     action: 'fermeture',
@@ -94,13 +95,16 @@ export function Ventes({ fermee }: { fermee: () => void }) {
     if (resultat.etat === 'erreur') {
       setEchec(true)
     } else {
-      const refus = resultat.etat === 'refusee'
+      const refusee = resultat.etat === 'refusee'
+      // Déjà supprimée : la réponse du premier essai s'est perdue.
+      const dejaFaite = refusee && geste === 'Supprimer' && resultat.code === 'VENTE_INCONNUE'
+      const refus = refusee && !dejaFaite
       setQuestion(null)
       setAnnonce({ texte: refus ? resultat.message : GESTES[geste].faite, refus })
       // Après un refus, la liste affichée n'est plus à jour : une autre personne a pu agir.
-      const lecture = refus ? await lireVentes() : resultat
+      const lecture = refusee ? await lireVentes() : resultat
       if (lecture.etat === 'fermee') return fermee()
-      if (lecture.etat === 'ventes') setVentes(lecture.ventes)
+      setVentes(lecture.etat === 'ventes' ? lecture.ventes : 'erreur')
     }
     enCours.current = false
     setEnvoi(false)
