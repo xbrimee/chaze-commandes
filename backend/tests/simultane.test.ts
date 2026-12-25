@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { Base } from '../src/base/base.ts'
 import { migrer } from '../src/base/migrer.ts'
-import { annulerCommande } from '../src/services/annulation.ts'
+import { annulerCommande, annulerPourClient } from '../src/services/annulation.ts'
 import { enregistrerCommande } from '../src/services/commande.ts'
 import { fermerVente, ouvrirVente } from '../src/services/etat-vente.ts'
 import { preparerVente } from '../src/services/gestion-ventes.ts'
@@ -69,6 +69,32 @@ describe.skipIf(!adresse && !process.env.CI)('Des commandes au même instant', (
       return { resultats: enCours }
     })
     return resultats
+  }
+
+  /**
+   * Bloque la commande, fait attendre les gestes devant l'un après l'autre, puis
+   * la libère : la base les sert dans cet ordre.
+   */
+  async function lancerDansLOrdre(gestes: (() => Promise<unknown>)[]) {
+    const { resultats } = await base.transaction(async (connexion) => {
+      await connexion.query('SELECT id FROM commande FOR UPDATE')
+      const enCours: Promise<PromiseSettledResult<unknown>[]>[] = []
+      for (const geste of gestes) {
+        enCours.push(Promise.allSettled([geste()]))
+        await expect.poll(compterEnAttente, { timeout: 20_000 }).toBe(enCours.length)
+      }
+      return { resultats: Promise.all(enCours) }
+    })
+    return (await resultats).flat()
+  }
+
+  /** L'état de la seule commande, et les parts de sa vente. */
+  async function lireCommandeEtParts() {
+    const { rows } = await base.query(
+      `SELECT c.etat, v.parts_restantes AS restantes
+       FROM commande c JOIN vente v ON v.id = c.vente_id`,
+    )
+    return rows
   }
 
   async function commanderEnsemble(nombre: number, creerCle: () => string = randomUUID) {
@@ -188,27 +214,54 @@ describe.skipIf(!adresse && !process.env.CI)('Des commandes au même instant', (
       const gestes = [() => annuler(jeton), () => marquerRemise(base, 1)]
       if (premier === 'Chaze remet') gestes.reverse()
 
-      const { resultats } = await base.transaction(async (connexion) => {
-        await connexion.query('SELECT id FROM commande FOR UPDATE')
-        const enCours: Promise<PromiseSettledResult<unknown>[]>[] = []
-        // L'un après l'autre devant la commande bloquée : la base les sert dans cet ordre.
-        for (const geste of gestes) {
-          enCours.push(Promise.allSettled([geste()]))
-          await expect.poll(compterEnAttente, { timeout: 20_000 }).toBe(enCours.length)
-        }
-        return { resultats: Promise.all(enCours) }
-      })
+      const resultats = await lancerDansLOrdre(gestes)
 
       const annulee = premier === 'le client annule'
-      expect((await resultats).flat()).toMatchObject([
+      expect(resultats).toMatchObject([
         { status: 'fulfilled' },
         { reason: { code: annulee ? 'COMMANDE_ANNULEE' : 'ANNULATION_IMPOSSIBLE' } },
       ])
-      const { rows } = await base.query(
-        `SELECT c.etat, v.parts_restantes AS restantes
-         FROM commande c JOIN vente v ON v.id = c.vente_id`,
-      )
-      expect(rows).toEqual([annulee ? { etat: 'annulee', restantes: 1 } : { etat: 'remise', restantes: 0 }])
+      expect(await lireCommandeEtParts()).toEqual([
+        annulee ? { etat: 'annulee', restantes: 1 } : { etat: 'remise', restantes: 0 },
+      ])
+    },
+    30_000,
+  )
+
+  it.each(['le client', 'Chaze'])(
+    'R12 : %s annule en premier, et l’autre au même instant : les parts ne sont rendues qu’une fois',
+    async (premier) => {
+      await creerVente(base, { restantes: 1 })
+      const { jeton } = await commander()
+      const gestes = [() => annuler(jeton), () => annulerPourClient(base, 1)]
+      if (premier === 'Chaze') gestes.reverse()
+
+      const resultats = await lancerDansLOrdre(gestes)
+
+      expect(resultats.map(({ status }) => status)).toEqual(['fulfilled', 'fulfilled'])
+      expect(await lireCommandeEtParts()).toEqual([{ etat: 'annulee', restantes: 1 }])
+    },
+    30_000,
+  )
+
+  it.each(['annuler', 'remettre'])(
+    'R12 : deux personnes dans la gestion, « %s » en premier : un seul des deux gestes passe',
+    async (premier) => {
+      await creerVente(base, { restantes: 1 })
+      await commander()
+      const gestes = [() => annulerPourClient(base, 1), () => marquerRemise(base, 1)]
+      if (premier === 'remettre') gestes.reverse()
+
+      const resultats = await lancerDansLOrdre(gestes)
+
+      const annulee = premier === 'annuler'
+      expect(resultats).toMatchObject([
+        { status: 'fulfilled' },
+        { reason: { code: annulee ? 'COMMANDE_ANNULEE' : 'COMMANDE_REMISE' } },
+      ])
+      expect(await lireCommandeEtParts()).toEqual([
+        annulee ? { etat: 'annulee', restantes: 1 } : { etat: 'remise', restantes: 0 },
+      ])
     },
     30_000,
   )

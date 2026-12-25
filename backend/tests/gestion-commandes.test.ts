@@ -3,7 +3,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { creerApp } from '../src/app.ts'
 import { migrer } from '../src/base/migrer.ts'
-import { annulerCommande } from '../src/services/annulation.ts'
+import { annulerCommande, revoirCommande } from '../src/services/annulation.ts'
 import { enregistrerCommande } from '../src/services/commande.ts'
 import { empreinteMotDePasse } from '../src/services/mot-de-passe.ts'
 import { ouvrirSession } from '../src/services/session.ts'
@@ -187,6 +187,80 @@ describe('Marquer une commande remise', () => {
   })
 })
 
+describe('Annuler une commande pour un client', () => {
+  const restantes = async () =>
+    (await base.query<{ parts: number }>('SELECT parts_restantes AS parts FROM vente')).rows[0]!.parts
+
+  it('R12 : annule la commande, et un renvoi ne rend pas les parts deux fois', async () => {
+    await creerVente(base)
+    const jeton = await commander()
+    await commander()
+    expect(await restantes()).toBe(8)
+
+    for (let i = 0; i < 2; i++) {
+      const reponse = await demander('POST /commandes/1/annulation')
+      expect(reponse.status).toBe(200)
+      expect(await reponse.json()).toMatchObject([
+        { id: 1, etat: 'annulee' },
+        { id: 2, etat: 'enregistree' },
+      ])
+      expect(await restantes()).toBe(10)
+    }
+    expect(await revoirCommande(base, jeton, MIDI)).toMatchObject({ etat: 'annulee', annulable: false })
+  })
+
+  it('R19 : la date limite et la fermeture arrêtent le client, pas Chaze', async () => {
+    await creerVente(base)
+    const jeton = await commander()
+    await base.exec(`UPDATE vente SET etat = 'fermee', date_limite = '2027-01-05T20:00:00-10:00'`)
+    await expect(annulerCommande(base, jeton, MIDI)).rejects.toMatchObject({ code: 'ANNULATION_FERMEE' })
+
+    expect((await demander('POST /commandes/1/annulation')).status).toBe(200)
+
+    expect(await etats()).toEqual(['annulee'])
+    expect(await restantes()).toBe(12)
+  })
+
+  it('R08 : les parts rendues peuvent être commandées de nouveau', async () => {
+    await creerVente(base, { restantes: 2 })
+    await commander()
+    await expect(commander()).rejects.toMatchObject({ code: 'PARTS_INSUFFISANTES' })
+
+    await demander('POST /commandes/1/annulation')
+    await commander()
+
+    expect(await etats()).toEqual(['annulee', 'enregistree'])
+    expect(await restantes()).toBe(0)
+  })
+
+  it('refuse une commande remise, puis l’accepte une fois remise en attente', async () => {
+    await creerVente(base)
+    await commander()
+    await demander('POST /commandes/1/remise')
+
+    const reponse = await demander('POST /commandes/1/annulation')
+
+    expect(reponse.status).toBe(409)
+    expect(await reponse.json()).toEqual({
+      code: 'COMMANDE_REMISE',
+      message: "Cette commande est déjà remise. Remettez-la en attente avant de l'annuler.",
+    })
+    expect([await etats(), await restantes()]).toEqual([['remise'], 10])
+    await demander('POST /commandes/1/attente')
+    expect((await demander('POST /commandes/1/annulation')).status).toBe(200)
+  })
+
+  it('R15 : annule aussi une commande sans les données du client', async () => {
+    await creerVente(base)
+    await commander()
+    await base.exec('UPDATE commande SET nom_client = NULL, telephone = NULL, lieu_depose = NULL')
+
+    const reponse = await demander('POST /commandes/1/annulation')
+
+    expect(await reponse.json()).toMatchObject([{ etat: 'annulee', nomClient: null }])
+  })
+})
+
 describe('Les commandes, demandes inhabituelles', () => {
   it.each(['2', '0', '-1', '1.5', 'abc', '99999999999', '1e0'])(
     'répond 404 pour le numéro « %s »',
@@ -196,7 +270,7 @@ describe('Les commandes, demandes inhabituelles', () => {
 
       const liste = await demander(`GET /ventes/${id}/commandes`)
       expect([liste.status, await liste.json()]).toMatchObject([404, { code: 'VENTE_INCONNUE' }])
-      for (const geste of ['remise', 'attente']) {
+      for (const geste of ['remise', 'attente', 'annulation']) {
         const reponse = await demander(`POST /commandes/${id}/${geste}`)
         expect([reponse.status, await reponse.json()]).toMatchObject([404, { code: 'COMMANDE_INCONNUE' }])
       }
@@ -204,7 +278,12 @@ describe('Les commandes, demandes inhabituelles', () => {
     },
   )
 
-  it.each(['GET /ventes/1/commandes', 'POST /commandes/1/remise', 'POST /commandes/1/attente'])(
+  it.each([
+    'GET /ventes/1/commandes',
+    'POST /commandes/1/remise',
+    'POST /commandes/1/attente',
+    'POST /commandes/1/annulation',
+  ])(
     'R14 : %s demande une session',
     async (action) => {
       await creerVente(base)
