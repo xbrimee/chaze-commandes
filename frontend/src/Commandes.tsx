@@ -35,8 +35,10 @@ export function Commandes({ vente, revenir, fermee }: ProprietesCommandes) {
   useEffect(() => {
     const numero = ++derniere.current
     void lireCommandes(vente.id).then((resultat) => {
-      if (numero !== derniere.current) return
+      // Même en retard, ce refus compte : la session est finie (R14).
       if (resultat.etat === 'fermee') return fermee()
+      // Pendant un geste, la liste ne bouge pas : son bouton changerait de sens avant la réponse.
+      if (numero !== derniere.current || enCours.current) return
       setEchec(resultat.etat === 'erreur')
       if (resultat.etat !== 'commandes') return
       setCommandes(resultat.commandes)

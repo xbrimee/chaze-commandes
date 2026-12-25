@@ -325,8 +325,7 @@ button {
 
 /* Le titre reçoit le focus à chaque étape, pour les lecteurs d'écran : pas de contour autour. */
 .titre:focus,
-.carte h2:focus,
-.liste h3:focus {
+.carte h2:focus {
   outline: none;
 }
 
