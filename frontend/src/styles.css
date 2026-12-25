@@ -325,7 +325,8 @@ button {
 
 /* Le titre reçoit le focus à chaque étape, pour les lecteurs d'écran : pas de contour autour. */
 .titre:focus,
-.carte h2:focus {
+.carte h2:focus,
+.liste h3:focus {
   outline: none;
 }
 
@@ -646,6 +647,16 @@ fieldset {
 /* Un nom ou un endroit très long passe à la ligne. */
 .liste p {
   overflow-wrap: anywhere;
+}
+
+.liste p + .bouton {
+  margin-top: 12px;
+}
+
+/* À droite, loin de « Remise » : un double appui ne défait pas le geste. */
+.corriger {
+  display: block;
+  margin-left: auto;
 }
 
 .partie {

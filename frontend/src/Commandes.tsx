@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { lireCommandes, type CommandeDeGestion } from './api.ts'
+import { lireCommandes, marquerCommande, type CommandeDeGestion } from './api.ts'
 import { compte, jourDeVente, majuscule, prix, telephone } from './format.ts'
 import { NOMS_REMISE } from './panier.ts'
 import type { VenteDeGestion } from './vente.ts'
@@ -20,23 +20,44 @@ export function Commandes({ vente, revenir, fermee }: ProprietesCommandes) {
   const [commandes, setCommandes] = useState<CommandeDeGestion[] | null>(null)
   const [echec, setEchec] = useState(false)
   const [lecture, setLecture] = useState(0)
+  // Un seul geste à la fois : la commande touchée, et si sa réponse s'est perdue.
+  const [geste, setGeste] = useState<{ id: number; perdu: boolean } | null>(null)
+  const [refus, setRefus] = useState<string | null>(null)
+  const enCours = useRef(false)
+  // Le numéro de la dernière demande : une réponse plus ancienne est ignorée.
+  const derniere = useRef(0)
+  const changee = useRef<number | null>(null)
   const titre = useRef<HTMLHeadingElement>(null)
+  const phrase = useRef<HTMLParagraphElement>(null)
 
   useLayoutEffect(() => titre.current?.focus(), [])
 
   useEffect(() => {
-    // Une réponse arrivée après une lecture plus récente, ou après le départ, est ignorée.
-    let attendue = true
+    const numero = ++derniere.current
     void lireCommandes(vente.id).then((resultat) => {
-      if (!attendue) return
+      if (numero !== derniere.current) return
       if (resultat.etat === 'fermee') return fermee()
       setEchec(resultat.etat === 'erreur')
-      if (resultat.etat === 'commandes') setCommandes(resultat.commandes)
+      if (resultat.etat !== 'commandes') return
+      setCommandes(resultat.commandes)
+      // La liste relue montre si le geste est passé : le message n'a plus de raison d'être.
+      setGeste((avant) => (avant?.perdu ? null : avant))
     })
     return () => {
-      attendue = false
+      derniere.current++
     }
   }, [vente.id, lecture])
+
+  // Après un geste, le nom du client reçoit le focus, avec son nouvel état. Pas le bouton
+  // qui apparaît : un appui de trop déferait le geste.
+  useLayoutEffect(() => {
+    if (changee.current) document.getElementById(`commande-${changee.current}`)?.focus()
+    changee.current = null
+  }, [commandes])
+
+  useLayoutEffect(() => {
+    if (refus) phrase.current?.focus()
+  }, [refus])
 
   // Au retour sur la page, la session a pu être fermée ailleurs (R14), et des commandes arriver.
   useEffect(() => {
@@ -52,6 +73,31 @@ export function Commandes({ vente, revenir, fermee }: ProprietesCommandes) {
     titre.current?.focus()
     setEchec(false)
     setLecture((n) => n + 1)
+  }
+
+  async function marquer(commande: CommandeDeGestion) {
+    if (enCours.current) return
+    enCours.current = true
+    derniere.current++
+    setGeste({ id: commande.id, perdu: false })
+    setRefus(null)
+    const resultat = await marquerCommande(commande.id, commande.etat === 'remise' ? 'attente' : 'remise')
+    enCours.current = false
+    // Une lecture partie pendant le geste ne sait peut-être pas qu'il a eu lieu.
+    derniere.current++
+    if (resultat.etat === 'fermee') return fermee()
+    if (resultat.etat === 'erreur') return setGeste({ id: commande.id, perdu: true })
+    setGeste(null)
+    if (resultat.etat === 'commandes') {
+      changee.current = commande.id
+      setEchec(false)
+      setCommandes(resultat.commandes)
+    } else {
+      // Le client vient d'annuler : la liste affichée n'est plus à jour.
+      const { message } = resultat
+      setRefus(`${nomDe(commande)} : ${message.charAt(0).toLowerCase()}${message.slice(1)}`)
+      setLecture((n) => n + 1)
+    }
   }
 
   const annulees = commandes?.filter(({ etat }) => etat === 'annulee') ?? []
@@ -70,6 +116,11 @@ export function Commandes({ vente, revenir, fermee }: ProprietesCommandes) {
         {vente.plat}
       </h2>
       <p className="note">{majuscule(jourDeVente(vente.dateVente))}</p>
+      {refus && (
+        <p ref={phrase} tabIndex={-1} className="alerte">
+          {refus}
+        </p>
+      )}
       {!commandes && !echec && (
         <p role="status" className="note attente">
           Chargement…
@@ -89,13 +140,19 @@ export function Commandes({ vente, revenir, fermee }: ProprietesCommandes) {
       {commandes && servies.length === 0 && <p className="note">Aucune commande pour le moment.</p>}
       {servies.length > 0 && (
         <>
-          <p className={echec ? 'note' : undefined}>
+          <p className={echec || refus ? 'note' : undefined}>
             {compte(servies.length, 'commande')}, {compte(partsDe(servies), 'part')}
           </p>
           <p>{aRemettre > 0 ? `${aRemettre} à remettre` : 'Tout est remis.'}</p>
           <ul className="liste">
             {servies.map((commande) => (
-              <Servie key={commande.id} commande={commande} />
+              <Servie
+                key={commande.id}
+                commande={commande}
+                envoi={geste !== null && !geste.perdu}
+                touchee={geste?.id === commande.id}
+                marquer={() => void marquer(commande)}
+              />
             ))}
           </ul>
         </>
@@ -120,12 +177,22 @@ export function Commandes({ vente, revenir, fermee }: ProprietesCommandes) {
 
 const nomDe = ({ nomClient }: CommandeDeGestion) => nomClient ?? 'Coordonnées effacées'
 
-function Servie({ commande }: { commande: CommandeDeGestion }) {
-  const { etat, remise, lieuDepose, totalXpf } = commande
+type ProprietesServie = {
+  commande: CommandeDeGestion
+  /** Un geste est en cours, sur cette commande ou sur une autre. */
+  envoi: boolean
+  /** Le dernier geste porte sur cette commande : il est en cours, ou sa réponse s'est perdue. */
+  touchee: boolean
+  marquer: () => void
+}
+
+function Servie({ commande, envoi, touchee, marquer }: ProprietesServie) {
+  const { id, etat, remise, lieuDepose, totalXpf } = commande
   const estRemise = etat === 'remise'
+  const libelle = estRemise ? 'Remettre en attente' : 'Remise'
   return (
     <li>
-      <h3>
+      <h3 id={`commande-${id}`} tabIndex={-1}>
         {nomDe(commande)}{' '}
         <span className={estRemise ? undefined : 'actuel'}>{estRemise ? 'Remise' : 'À remettre'}</span>
       </h3>
@@ -138,6 +205,20 @@ function Servie({ commande }: { commande: CommandeDeGestion }) {
         {estRemise ? 'Total' : 'À encaisser'} : {prix(totalXpf)}
       </p>
       <Appel numero={commande.telephone} />
+      <button
+        type="button"
+        className={estRemise ? 'montrer corriger' : 'bouton'}
+        aria-describedby={`commande-${id}`}
+        aria-disabled={envoi || undefined}
+        onClick={marquer}
+      >
+        {envoi && touchee ? 'Envoi…' : libelle}
+      </button>
+      {!envoi && touchee && (
+        <p role="alert" className="alerte">
+          Ce n’est peut-être pas passé. Vérifiez votre réseau, puis réessayez.
+        </p>
+      )}
     </li>
   )
 }
