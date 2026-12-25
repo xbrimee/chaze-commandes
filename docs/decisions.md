@@ -110,7 +110,7 @@ Chaze marque une commande quand le client a son plat. Un appui par erreur se cor
 
 Écarté : marquer d'abord la commande « prête ». Une vente a une vingtaine de parts, qui partent toutes le même jour : ce serait un appui de plus par commande, sans rien apprendre. L'état reste dans la base, et la page du client sait déjà le montrer.
 
-Accepté : une correction renvoyée bien plus tard peut effacer une remise faite entre-temps. Il faut que la première réponse se perde, puis qu'une autre personne marque la commande. La liste renvoyée montre le nouvel état, et un appui le corrige. Le client ne pourrait annuler cette commande déjà servie qu'avant la date limite (R19), alors que les plats sont remis après.
+Accepté : une correction renvoyée bien plus tard peut effacer une remise faite entre-temps. Il faut que la première réponse se perde, puis qu'une autre personne marque la commande. La liste renvoyée montre le nouvel état, et un appui le corrige. Le client ne pourrait annuler cette commande déjà servie qu'avant la date limite (R19), alors que les plats sont remis après. Dans la gestion, il faudrait encore confirmer l'annulation d'un client déjà servi (D17).
 
 ## D17 : Chaze peut annuler une commande après la date limite
 
@@ -118,4 +118,4 @@ La date limite arrête le client (R19), pas Chaze. C'est justement après elle q
 
 Une commande remise ne s'annule pas directement : il faut d'abord la remettre en attente. Un appui au mauvais endroit n'annule donc pas un plat déjà servi.
 
-Accepté : une annulation est définitive. Écarté : la rétablir. Ses parts ont pu être reprises entre-temps, et il faudrait les réserver de nouveau. Si la vente est encore ouverte, le client peut recommander.
+Accepté : une annulation est définitive. La page demande donc de confirmer, avec le nom du client. Écarté : la rétablir. Ses parts ont pu être reprises entre-temps, et il faudrait les réserver de nouveau. Si la vente est encore ouverte, le client peut recommander.

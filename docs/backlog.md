@@ -29,7 +29,7 @@ Les tâches sont dans l'ordre où elles seront faites. Chacune devient une issue
 - [x] Connexion (R14)
 - [x] Créer, ouvrir et fermer une vente, avec au moins une formule (R03)
 - [x] Liste des commandes et de leur état
-- [ ] Annuler une commande (R12)
+- [x] Annuler une commande (R12)
 - [ ] Récapitulatif pour la cuisine et les livraisons
 
 ## Itération 5 : la mise en ligne
