@@ -7,6 +7,8 @@ import {
 } from '../depots/commande.ts'
 import { rendreParts } from '../depots/vente.ts'
 import { CommandeRefusee } from './commande.ts'
+import { Refus } from './refus.ts'
+import { agirSurCommande } from './remise.ts'
 
 type Situation = Pick<CommandeAAnnuler, 'etat' | 'etatVente' | 'dateLimite'>
 
@@ -43,6 +45,21 @@ export async function annulerCommande(base: Base, jeton: string, maintenant: Dat
     return revoirCommande(connexion, jeton, maintenant)
   })
 }
+
+/** Chaze annule pour un client, même après la date limite (D17). Renvoie les commandes à jour. */
+export const annulerPourClient = (base: Base, id: number) =>
+  agirSurCommande(base, id, async (connexion, { etat, venteId }) => {
+    // Déjà annulée, par un renvoi ou par le client : ses parts sont déjà rendues (R12).
+    if (etat === 'annulee') return
+    if (etat === 'remise') {
+      throw new Refus(
+        'COMMANDE_REMISE',
+        "Cette commande est déjà remise. Remettez-la en attente avant de l'annuler.",
+      )
+    }
+    await changerEtatCommande(connexion, id, 'annulee')
+    await rendreParts(connexion, venteId, id)
+  })
 
 function expliquerRefus({ etat }: Situation) {
   if (etat === 'enregistree') {

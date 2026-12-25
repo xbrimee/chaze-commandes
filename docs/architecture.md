@@ -98,7 +98,7 @@ stateDiagram-v2
   annulee --> [*]
 ```
 
-L'état `prete` existe dans la base, mais rien ne le donne encore (D16). Annuler et marquer remise verrouillent d'abord la commande : au même instant, un seul des deux passe (R12, R19).
+L'état `prete` existe dans la base, mais rien ne le donne encore (D16). Annuler et marquer remise verrouillent d'abord la commande : au même instant, un seul des deux passe (R12, R19). Si le client et Chaze annulent ensemble, les parts ne sont rendues qu'une fois.
 
 ## Deux clients pour la dernière part
 
