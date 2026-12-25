@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { agirSurVente, lireVentes, type ActionVente } from './api.ts'
 import { jourDeVente, limite, majuscule, reste } from './format.ts'
+import { NouvelleVente, type Brouillon } from './NouvelleVente.tsx'
+import { saisieDepuis } from './saisie-vente.ts'
 import type { VenteDeGestion } from './vente.ts'
 
 const ETATS = { preparee: 'Préparée', ouverte: 'Ouverte', fermee: 'Fermée' }
@@ -39,8 +41,16 @@ function gestes({ etat, limitePassee }: VenteDeGestion): Geste[] {
   return limitePassee ? ['Supprimer'] : ['Ouvrir', 'Supprimer']
 }
 
-/** Les ventes de Chaze, la plus récente en premier. `fermee` : la session a expiré (R14). */
-export function Ventes({ fermee }: { fermee: () => void }) {
+type ProprietesVentes = {
+  /** La vente en cours de préparation, ou null pour voir la liste. */
+  saisie: Brouillon | null
+  modifier: (saisie: Brouillon | null) => void
+  /** La session a expiré (R14). */
+  fermee: () => void
+}
+
+/** Les ventes de Chaze, la plus récente en premier, et la préparation d'une nouvelle. */
+export function Ventes({ saisie, modifier, fermee }: ProprietesVentes) {
   // null tant que la réponse n'est pas arrivée.
   const [ventes, setVentes] = useState<VenteDeGestion[] | 'erreur' | null>(null)
   const [essai, setEssai] = useState(0)
@@ -52,6 +62,7 @@ export function Ventes({ fermee }: { fermee: () => void }) {
   const enCours = useRef(false)
   const titre = useRef<HTMLHeadingElement>(null)
   const phrase = useRef<HTMLParagraphElement>(null)
+  const revient = useRef(false)
 
   useEffect(() => {
     // Une réponse arrivée après le départ de la page est ignorée.
@@ -71,11 +82,36 @@ export function Ventes({ fermee }: { fermee: () => void }) {
     if (annonce) phrase.current?.focus()
   }, [annonce])
 
+  // De retour du formulaire, le titre de la liste reçoit le focus.
+  useLayoutEffect(() => {
+    if (!saisie && revient.current) titre.current?.focus()
+    revient.current = false
+  }, [saisie])
+
+  function relire() {
+    setVentes(null)
+    setEssai((n) => n + 1)
+  }
+
   function reessayer() {
     // Le bouton va disparaître : le titre garde le focus.
     titre.current?.focus()
-    setVentes(null)
-    setEssai((n) => n + 1)
+    relire()
+  }
+
+  /** Ferme le formulaire. Une réponse perdue a pu créer la vente : la liste est relue. */
+  function revenir(texte?: string) {
+    revient.current = !texte
+    setAnnonce(texte ? { texte, refus: false } : null)
+    modifier(null)
+    relire()
+  }
+
+  function commencer(derniere: VenteDeGestion | undefined) {
+    if (enCours.current) return
+    setQuestion(null)
+    setEchec(false)
+    modifier(saisieDepuis(derniere))
   }
 
   function choisir(id: number, geste: Geste | null) {
@@ -110,6 +146,18 @@ export function Ventes({ fermee }: { fermee: () => void }) {
     setEnvoi(false)
   }
 
+  if (saisie) {
+    return (
+      <NouvelleVente
+        saisie={saisie}
+        modifier={modifier}
+        annuler={() => revenir()}
+        preparee={() => revenir('La vente est préparée. Les clients ne la voient pas encore.')}
+        fermee={fermee}
+      />
+    )
+  }
+
   return (
     <>
       <h2 ref={titre} tabIndex={-1}>
@@ -134,6 +182,16 @@ export function Ventes({ fermee }: { fermee: () => void }) {
             Réessayer
           </button>
         </>
+      )}
+      {Array.isArray(ventes) && (
+        <button
+          type="button"
+          className="bouton"
+          aria-disabled={envoi || undefined}
+          onClick={() => commencer(ventes[0])}
+        >
+          Préparer une vente
+        </button>
       )}
       {Array.isArray(ventes) && ventes.length === 0 && <p className="note">Aucune vente pour le moment.</p>}
       {Array.isArray(ventes) && ventes.length > 0 && (

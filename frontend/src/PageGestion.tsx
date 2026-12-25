@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { lireSession, seDeconnecter, type Session } from './api.ts'
 import { Cadre } from './Cadre.tsx'
 import { Connexion } from './Connexion.tsx'
+import type { Brouillon } from './NouvelleVente.tsx'
 import { Ventes } from './Ventes.tsx'
 
 /** L'espace de Chaze : sans session ouverte, seulement la connexion (R14, D15). */
@@ -9,6 +10,8 @@ export function PageGestion() {
   // null tant que la réponse n'est pas arrivée.
   const [session, setSession] = useState<Session | null>(null)
   const [essai, setEssai] = useState(0)
+  // Gardée ici : si la session expire, la saisie revient après la connexion.
+  const [saisie, setSaisie] = useState<Brouillon | null>(null)
   const titre = useRef<HTMLHeadingElement>(null)
   const aAnnoncer = useRef(false)
 
@@ -62,13 +65,21 @@ export function PageGestion() {
           </>
         )}
       </div>
-      {session === 'ouverte' && <Espace fermee={() => passerA('fermee')} />}
+      {session === 'ouverte' && (
+        <Espace saisie={saisie} modifier={setSaisie} fermee={() => passerA('fermee')} />
+      )}
       {session === 'fermee' && <Connexion ouverte={() => passerA('ouverte')} />}
     </Cadre>
   )
 }
 
-function Espace({ fermee }: { fermee: () => void }) {
+type ProprietesEspace = {
+  saisie: Brouillon | null
+  modifier: (saisie: Brouillon | null) => void
+  fermee: () => void
+}
+
+function Espace({ saisie, modifier, fermee }: ProprietesEspace) {
   const [envoi, setEnvoi] = useState(false)
   const [echec, setEchec] = useState(false)
   const enCours = useRef(false)
@@ -102,7 +113,7 @@ function Espace({ fermee }: { fermee: () => void }) {
 
   return (
     <div className="carte">
-      <Ventes fermee={expirer} />
+      <Ventes saisie={saisie} modifier={modifier} fermee={expirer} />
       <button
         type="button"
         className="montrer"

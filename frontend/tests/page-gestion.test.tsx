@@ -39,6 +39,11 @@ async function ouvrir(...reponses: (Response | Error | Promise<Response>)[]) {
   return appels
 }
 
+async function seConnecter() {
+  fireEvent.change(await screen.findByLabelText('Mot de passe'), { target: { value: 'k7mp-x4qd-9wtr-h2nb' } })
+  fireEvent.click(bouton('Se connecter'))
+}
+
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
@@ -66,6 +71,52 @@ describe('La page /gestion', () => {
 
     expect(await screen.findByLabelText('Mot de passe')).toBeTruthy()
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }))
+  })
+
+  it('R14 : garde la saisie d’une vente si la session expire, jusqu’après la connexion', async () => {
+    ventes.mockResolvedValueOnce(json([])).mockResolvedValueOnce(FERMEE())
+    await ouvrir(OUVERTE(), OUVERTE())
+    fireEvent.click(await screen.findByRole('button', { name: 'Préparer une vente' }))
+    fireEvent.change(screen.getByLabelText('Plat'), { target: { value: 'Porc au caramel' } })
+    fireEvent.click(bouton('Préparer la vente'))
+
+    await seConnecter()
+
+    expect((await screen.findByLabelText<HTMLInputElement>('Plat')).value).toBe('Porc au caramel')
+  })
+
+  it('R17 : garde aussi la clé d’envoi, si la réponse s’est perdue avant la fin de la session', async () => {
+    ventes.mockResolvedValueOnce(json([])).mockRejectedValueOnce(COUPURE).mockResolvedValueOnce(FERMEE())
+    await ouvrir(OUVERTE(), OUVERTE())
+    fireEvent.click(await screen.findByRole('button', { name: 'Préparer une vente' }))
+    fireEvent.click(bouton('Préparer la vente'))
+    await screen.findByText(/^La réponse n’est pas arrivée/)
+    fireEvent.click(bouton('Préparer la vente'))
+    await seConnecter()
+    fireEvent.click(await screen.findByRole('button', { name: 'Préparer la vente' }))
+
+    const cles = ventes.mock.calls
+      .filter(([, options]) => options?.method === 'POST')
+      .map(([, options]) => JSON.parse(options!.body as string).cleEnvoi)
+    expect(cles.slice(-3)).toEqual(Array(3).fill(expect.any(String)))
+    expect(new Set(cles.slice(-3)).size).toBe(1)
+  })
+
+  it('une réponse arrivée après une déconnexion ne referme pas le formulaire rouvert', async () => {
+    let repondre = (_reponse: Response) => {}
+    ventes
+      .mockResolvedValueOnce(json([]))
+      .mockReturnValueOnce(new Promise((resoudre) => (repondre = resoudre)))
+    await ouvrir(OUVERTE(), json({ connecte: false }), OUVERTE())
+    fireEvent.click(await screen.findByRole('button', { name: 'Préparer une vente' }))
+    fireEvent.click(bouton('Préparer la vente'))
+    fireEvent.click(bouton('Se déconnecter'))
+    await seConnecter()
+    await screen.findByLabelText('Plat')
+
+    await act(async () => repondre(json({ id: 1 }, 201)))
+
+    expect(screen.getByLabelText('Plat')).toBeTruthy()
   })
 
   it('propose de réessayer si la page n’a pas pu se charger', async () => {
@@ -118,8 +169,7 @@ describe('La page /gestion', () => {
     const fermeture = ['/api/gestion/ventes/1/fermeture', expect.objectContaining({ method: 'POST' })]
     expect(ventes).toHaveBeenLastCalledWith(...fermeture)
     fireEvent.click(bouton('Se déconnecter'))
-    fireEvent.change(await screen.findByLabelText('Mot de passe'), { target: { value: 'k7mp-x4qd-9wtr-h2nb' } })
-    fireEvent.click(bouton('Se connecter'))
+    await seConnecter()
     await screen.findByRole('button', { name: 'Se déconnecter' })
 
     await act(async () => repondre(FERMEE()))

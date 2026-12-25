@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { Brouillon } from '../src/NouvelleVente.tsx'
 import { Ventes } from '../src/Ventes.tsx'
 
 const OUVERTE = {
@@ -32,7 +34,11 @@ async function ouvrir(...reponses: (Response | Error | Promise<Response>)[]) {
   }
   vi.stubGlobal('fetch', appels)
   const fermee = vi.fn()
-  render(<Ventes fermee={fermee} />)
+  function Page() {
+    const [saisie, modifier] = useState<Brouillon | null>(null)
+    return <Ventes saisie={saisie} modifier={modifier} fermee={fermee} />
+  }
+  render(<Page />)
   await waitFor(() => expect(fermee.mock.calls.length || !screen.queryByText('Chargement…')).toBeTruthy())
   return { appels, fermee }
 }
@@ -150,6 +156,29 @@ describe('Ouvrir, fermer et supprimer une vente', () => {
     await waitFor(() => expect(document.activeElement!.textContent).toBe(message))
     expect(await screen.findByRole('button', { name: 'Fermer' })).toBeTruthy()
     expect(document.activeElement!.textContent).toBe(message)
+  })
+
+  it('prépare une vente à partir de la dernière, puis la montre dans la liste', async () => {
+    const { appels } = await ouvrir(json([FERMEE]), json({ id: 2 }, 201), json([PREPAREE, FERMEE]))
+
+    fireEvent.click(bouton('Préparer une vente'))
+    expect(screen.getByLabelText<HTMLInputElement>('Nombre de parts').value).toBe('20')
+    fireEvent.click(bouton('Préparer la vente'))
+
+    await waitFor(() => expect(document.activeElement!.textContent).toMatch(/^La vente est préparée/))
+    expect(await screen.findByRole('heading', { name: 'Poulet citron Préparée' })).toBeTruthy()
+    expect(appels).toHaveBeenCalledTimes(3)
+  })
+
+  it('revient à la liste, relue, sans rien envoyer', async () => {
+    const { appels } = await ouvrir(json([]), json([]))
+    fireEvent.click(bouton('Préparer une vente'))
+
+    fireEvent.click(bouton('Les ventes'))
+
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Les ventes' }))
+    expect(await screen.findByText('Aucune vente pour le moment.')).toBeTruthy()
+    expect(appels.mock.calls.every(([, options]) => options?.method !== 'POST')).toBe(true)
   })
 
   it('R05 : après un refus, prévient aussi si la liste n’a pas pu être relue', async () => {
