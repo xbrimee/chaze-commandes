@@ -32,7 +32,7 @@ Chaque règle a un numéro stable, repris dans les issues, les tests et le [suiv
 | **R10** | Les prix et les totaux sont des entiers positifs, en francs pacifiques (XPF). | |
 | **R11** | Le client choisit le retrait à Maroe, ou la livraison sur la route de Fare ou sur celle de Parea. Pour une livraison, il précise où déposer. Le retrait est gratuit. La livraison a un prix fixé pour la vente, et elle peut être offerte à partir d'un nombre de parts, toutes formules confondues. | livraison à 100 F, offerte dès 3 parts : 2 parts avec riz livrées, 2 100 F ; 3 parts livrées, offerte ; 2 parts retirées à Maroe, 2 000 F |
 | **R12** | Une commande annulée rend ses parts à la vente, une seule fois. | annuler deux fois ne rend pas les parts deux fois |
-| **R17** | Un même envoi reçu deux fois ne crée qu'une commande. | double appui sur « Commander » avec un réseau lent |
+| **R17** | Un même envoi reçu deux fois ne crée qu'une commande, ou qu'une vente. | double appui sur « Commander » avec un réseau lent |
 | **R18** | Une commande garde ses prix et ses frais de livraison d'origine, même si la vente change ensuite. | |
 | **R19** | Le client peut annuler sa commande lui-même jusqu'à la date limite des commandes (R04). | limite le mercredi 6 à 20 h 00 : 19 h 59 accepté, 20 h 00 refusé |
 
