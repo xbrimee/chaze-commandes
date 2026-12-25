@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aPayer, jourDeVente, limite, livraison, partsRestantes, prix, rendezVous, reste } from '../src/format.ts'
+import { aPayer, jourDeVente, limite, livraison, partsRestantes, prix, rendezVous, reste, telephone } from '../src/format.ts'
 
 // Une espace insécable garde « 1 000 F » ou « 20 h » sur une seule ligne.
 const _ = '\u00a0'
@@ -59,6 +59,10 @@ describe('Le rendez-vous', () => {
     expect(rendezVous(remise, '2027-01-08')).toBe(phrase)
     expect(aPayer(remise)).toBe(paiement)
   })
+})
+
+it('écrit un numéro de téléphone par groupes de deux chiffres', () => {
+  expect(telephone('87000102')).toBe(`87${_}00${_}01${_}02`)
 })
 
 describe('La livraison', () => {

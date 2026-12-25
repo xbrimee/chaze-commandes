@@ -124,10 +124,10 @@ describe('Ouvrir, fermer et supprimer une vente', () => {
 
   it.each([
     ['préparée', PREPAREE, ['Ouvrir', 'Supprimer']],
-    ['ouverte', OUVERTE, ['Fermer']],
-    ['fermée', FERMEE, ['Rouvrir']],
+    ['ouverte', OUVERTE, ['Voir les commandes', 'Fermer']],
+    ['fermée', FERMEE, ['Voir les commandes', 'Rouvrir']],
     ['préparée, limite passée', { ...PREPAREE, limitePassee: true }, ['Supprimer']],
-    ['fermée, limite passée', { ...FERMEE, limitePassee: true }, []],
+    ['fermée, limite passée', { ...FERMEE, limitePassee: true }, ['Voir les commandes']],
   ])('R04 : ne propose que ce qui est possible pour une vente %s', async (_cas, vente, attendus) => {
     await ouvrir(json([vente]))
 
@@ -179,6 +179,22 @@ describe('Ouvrir, fermer et supprimer une vente', () => {
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Les ventes' }))
     expect(await screen.findByText('Aucune vente pour le moment.')).toBeTruthy()
     expect(appels.mock.calls.every(([, options]) => options?.method !== 'POST')).toBe(true)
+  })
+
+  it('ouvre les commandes d’une vente, puis revient à la liste, relue', async () => {
+    const { appels } = await ouvrir(json([PREPAREE, OUVERTE]), json([]), json([FERMEE]))
+
+    fireEvent.click(bouton('Voir les commandes'))
+    expect(await screen.findByText('Aucune commande pour le moment.')).toBeTruthy()
+    fireEvent.click(bouton('Les ventes'))
+
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Les ventes' }))
+    expect(await screen.findByRole('button', { name: 'Rouvrir' })).toBeTruthy()
+    expect(appels.mock.calls.map(([adresse]) => adresse)).toEqual([
+      '/api/gestion/ventes',
+      '/api/gestion/ventes/1/commandes',
+      '/api/gestion/ventes',
+    ])
   })
 
   it('R05 : après un refus, prévient aussi si la liste n’a pas pu être relue', async () => {
