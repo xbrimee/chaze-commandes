@@ -153,6 +153,44 @@ export async function verrouillerCommande(
   return rows[0] ?? null
 }
 
-export async function marquerAnnulee(connexion: Connexion, commandeId: number) {
-  await connexion.query(`UPDATE commande SET etat = 'annulee' WHERE id = $1`, [commandeId])
+/** Une commande vue par la gestion. Les données du client sont null une fois effacées (R15). */
+export type CommandeDeGestion = Pick<CommandeVue, 'etat' | 'remise' | 'lignes' | 'fraisLivraisonXpf' | 'totalXpf'> & {
+  id: number
+  nomClient: string | null
+  telephone: string | null
+  lieuDepose: string | null
+}
+
+/** Toutes les commandes d'une vente, dans l'ordre d'arrivée, avec leurs prix d'origine (R18). */
+export async function listerCommandes(connexion: Connexion, venteId: number) {
+  const { rows } = await connexion.query<CommandeDeGestion>(
+    `SELECT id, etat, nom_client AS "nomClient", telephone, remise, lieu_depose AS "lieuDepose",
+            (SELECT json_agg(json_build_object('formuleId', l.formule_id, 'nom', f.nom,
+                                               'quantite', l.quantite,
+                                               'prixUnitaireXpf', l.prix_unitaire_xpf)
+                             ORDER BY l.formule_id)
+             FROM ligne l JOIN formule f ON f.id = l.formule_id
+             WHERE l.commande_id = commande.id) AS lignes,
+            frais_livraison_xpf AS "fraisLivraisonXpf", total_xpf AS "totalXpf"
+     FROM commande WHERE vente_id = $1 ORDER BY creee_le, id`,
+    [venteId],
+  )
+  return rows
+}
+
+/** À appeler dans une transaction : une annulation au même instant attend, ou finit avant. */
+export async function verrouillerParNumero(connexion: Connexion, id: number) {
+  const { rows } = await connexion.query<Pick<CommandeAAnnuler, 'etat' | 'venteId'>>(
+    'SELECT etat, vente_id AS "venteId" FROM commande WHERE id = $1 FOR UPDATE',
+    [id],
+  )
+  return rows[0] ?? null
+}
+
+export async function changerEtatCommande(
+  connexion: Connexion,
+  id: number,
+  etat: CommandeVue['etat'],
+) {
+  await connexion.query('UPDATE commande SET etat = $2 WHERE id = $1', [id, etat])
 }

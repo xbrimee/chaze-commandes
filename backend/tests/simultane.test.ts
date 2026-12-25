@@ -6,6 +6,7 @@ import { annulerCommande } from '../src/services/annulation.ts'
 import { enregistrerCommande } from '../src/services/commande.ts'
 import { fermerVente, ouvrirVente } from '../src/services/etat-vente.ts'
 import { preparerVente } from '../src/services/gestion-ventes.ts'
+import { marquerRemise } from '../src/services/remise.ts'
 import { creerVente } from './creer-vente.ts'
 import { ouvrirPostgres } from './postgres-complet.ts'
 
@@ -178,6 +179,39 @@ describe.skipIf(!adresse && !process.env.CI)('Des commandes au même instant', (
     )
     expect(rows).toEqual([{ restantes: 0, etat: 'enregistree' }])
   }, 30_000)
+
+  it.each(['le client annule', 'Chaze remet'])(
+    'R12, R19 : %s en premier, et l’autre au même instant : un seul des deux passe',
+    async (premier) => {
+      await creerVente(base, { restantes: 1 })
+      const { jeton } = await commander()
+      const gestes = [() => annuler(jeton), () => marquerRemise(base, 1)]
+      if (premier === 'Chaze remet') gestes.reverse()
+
+      const { resultats } = await base.transaction(async (connexion) => {
+        await connexion.query('SELECT id FROM commande FOR UPDATE')
+        const enCours: Promise<PromiseSettledResult<unknown>[]>[] = []
+        // L'un après l'autre devant la commande bloquée : la base les sert dans cet ordre.
+        for (const geste of gestes) {
+          enCours.push(Promise.allSettled([geste()]))
+          await expect.poll(compterEnAttente, { timeout: 20_000 }).toBe(enCours.length)
+        }
+        return { resultats: Promise.all(enCours) }
+      })
+
+      const annulee = premier === 'le client annule'
+      expect((await resultats).flat()).toMatchObject([
+        { status: 'fulfilled' },
+        { reason: { code: annulee ? 'COMMANDE_ANNULEE' : 'ANNULATION_IMPOSSIBLE' } },
+      ])
+      const { rows } = await base.query(
+        `SELECT c.etat, v.parts_restantes AS restantes
+         FROM commande c JOIN vente v ON v.id = c.vente_id`,
+      )
+      expect(rows).toEqual([annulee ? { etat: 'annulee', restantes: 1 } : { etat: 'remise', restantes: 0 }])
+    },
+    30_000,
+  )
 
   it('R17 : la même vente envoyée 5 fois au même instant, une seule préparée', async () => {
     const vente = {

@@ -1,7 +1,7 @@
 import type { Base, Connexion } from '../base/base.ts'
 import {
+  changerEtatCommande,
   lireCommande,
-  marquerAnnulee,
   verrouillerCommande,
   type CommandeAAnnuler,
 } from '../depots/commande.ts'
@@ -38,7 +38,7 @@ export async function annulerCommande(base: Base, jeton: string, maintenant: Dat
     // Avant la date limite : un renvoi après une coupure retrouve l'annulation (R12).
     if (commande.etat === 'annulee') return revoirCommande(connexion, jeton, maintenant)
     if (!estAnnulable(commande, maintenant)) throw expliquerRefus(commande)
-    await marquerAnnulee(connexion, commande.id)
+    await changerEtatCommande(connexion, commande.id, 'annulee')
     await rendreParts(connexion, commande.venteId, commande.id)
     return revoirCommande(connexion, jeton, maintenant)
   })

@@ -103,3 +103,11 @@ Le jeton voyage dans un cookie `HttpOnly`, que le code de la page ne peut pas li
 Accepté : on ne choisit pas le mot de passe, et on ne sait pas qui, dans l'équipe, a fait une action.
 
 Écarté : un mot de passe choisi, protégé par un calcul lent comme scrypt. Ce calcul prend environ 50 ms, et l'offre gratuite de l'hébergeur prévu (D02) arrête une requête après 10 ms de calcul. Écarté aussi : un jeton signé, sans table. Le serveur ne pourrait pas fermer une session avant sa date de fin.
+
+## D16 : un seul geste pour suivre une commande, « Remise »
+
+Chaze marque une commande quand le client a son plat. Un appui par erreur se corrige : la commande redevient à remettre.
+
+Écarté : marquer d'abord la commande « prête ». Une vente a une vingtaine de parts, qui partent toutes le même jour : ce serait un appui de plus par commande, sans rien apprendre. L'état reste dans la base, et la page du client sait déjà le montrer.
+
+Accepté : une correction renvoyée bien plus tard peut effacer une remise faite entre-temps. Il faut que la première réponse se perde, puis qu'une autre personne marque la commande. La liste renvoyée montre le nouvel état, et un appui le corrige.
