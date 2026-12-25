@@ -42,9 +42,17 @@ export type NouvelleVente = Pick<VenteOuverte, 'plat' | 'dateVente' | 'dateLimit
   formules: Omit<Formule, 'id'>[]
 }
 
+/** Le numéro de la vente créée par cet envoi, ou null (R17). */
+export async function trouverVenteEnvoyee(connexion: Connexion, cleEnvoi: string) {
+  const { rows } = await connexion.query<{ id: number }>('SELECT id FROM vente WHERE cle_envoi = $1', [
+    cleEnvoi,
+  ])
+  return rows[0]?.id ?? null
+}
+
 /**
  * Enregistre une vente préparée, avec toutes ses parts et ses formules. Renvoie son
- * numéro : pour un envoi déjà reçu, celui de la vente qu'il a créée (R17).
+ * numéro, ou null si cet envoi est déjà enregistré (R17).
  */
 export async function ajouterVente(connexion: Connexion, vente: NouvelleVente) {
   const { cleEnvoi, plat, dateVente, dateLimite, parts, livraison, formules } = vente
@@ -55,10 +63,7 @@ export async function ajouterVente(connexion: Connexion, vente: NouvelleVente) {
      ON CONFLICT (cle_envoi) DO NOTHING RETURNING id`,
     [plat, dateVente, dateLimite, parts, livraison.fraisXpf, livraison.offerteDes, cleEnvoi],
   )
-  if (!rows[0]) {
-    const deja = await connexion.query<{ id: number }>('SELECT id FROM vente WHERE cle_envoi = $1', [cleEnvoi])
-    return deja.rows[0]!.id
-  }
+  if (!rows[0]) return null
   const { id } = rows[0]
   for (const { nom, prixXpf } of formules) {
     await connexion.query('INSERT INTO formule (vente_id, nom, prix_xpf) VALUES ($1, $2, $3)', [

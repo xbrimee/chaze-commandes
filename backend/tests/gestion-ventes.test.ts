@@ -114,6 +114,23 @@ describe('POST /api/gestion/ventes', () => {
     expect(await lire('vente')).toHaveLength(2)
   })
 
+  it('R17 : retrouve une vente déjà préparée, même renvoyée après sa date limite', async () => {
+    await envoyer(VENTE)
+    const renvoyer = (cleEnvoi: string) =>
+      app(new Date(VENTE.dateLimite)).request('/api/gestion/ventes', {
+        method: 'POST',
+        headers: { Cookie },
+        body: JSON.stringify({ ...VENTE, cleEnvoi }),
+      })
+
+    const reponse = await renvoyer(VENTE.cleEnvoi)
+
+    expect(reponse.status).toBe(201)
+    expect(await reponse.json()).toEqual({ id: 1 })
+    expect((await renvoyer(randomUUID())).status).toBe(400)
+    expect(await lire('vente')).toHaveLength(1)
+  })
+
   it.each([undefined, 'abc'])('R17 : refuse un envoi avec la clé « %s »', async (cleEnvoi) => {
     await attendreRefus({ ...VENTE, cleEnvoi }, { cleEnvoi: 'La demande est incomplète.' })
   })
