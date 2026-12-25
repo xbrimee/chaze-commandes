@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { annulerCommande, envoyerCommande, lireCommande, lireSession, lireVente, lireVentes } from '../src/api.ts'
+import { annulerCommande, creerVente, envoyerCommande, lireCommande, lireSession, lireVente, lireVentes } from '../src/api.ts'
 import type { Demande } from '../src/commande.ts'
+import type { DemandeVente } from '../src/saisie-vente.ts'
 
 const DEMANDE: Demande = {
   cleEnvoi: '3f0c2a9e-5b1d-4c7a-9e42-8d6f1b2a7c30',
@@ -194,6 +195,48 @@ describe('L’annulation d’une commande', () => {
     vi.stubGlobal('fetch', () => new Promise(() => {}))
 
     expect(await annulerCommande(JETON, 20)).toEqual({ etat: 'erreur' })
+  })
+})
+
+describe('La création d’une vente', () => {
+  const VENTE: DemandeVente & { cleEnvoi: string } = {
+    cleEnvoi: DEMANDE.cleEnvoi,
+    plat: 'Porc au caramel',
+    dateVente: '2027-01-08',
+    dateLimite: '2027-01-06T20:00:00-10:00',
+    parts: 0,
+    livraison: { fraisXpf: 100, offerteDes: null },
+    formules: [{ nom: 'avec riz', prixXpf: 1000 }],
+  }
+
+  it('R02 : envoie la vente à POST /api/gestion/ventes', async () => {
+    const appels = repondre(json({ id: 1 }, 201))
+
+    expect(await creerVente(VENTE)).toEqual({ etat: 'creee' })
+    const [adresse, options] = appels.mock.calls[0]!
+    expect([adresse, options?.method]).toEqual(['/api/gestion/ventes', 'POST'])
+    expect(JSON.parse(options?.body as string)).toEqual(VENTE)
+  })
+
+  it('R02 : transmet le message de chaque champ à corriger', async () => {
+    const refus = {
+      code: 'DEMANDE_INVALIDE',
+      message: 'Certains champs sont à corriger.',
+      champs: { parts: 'Indiquez un nombre entier, entre 1 et 1000.' },
+    }
+    repondre(json(refus, 400))
+
+    expect(await creerVente(VENTE)).toEqual({ etat: 'refusee', ...refus })
+  })
+
+  it.each([
+    ['R14 : une session expirée', json({ code: 'CONNEXION_REQUISE', message: 'Connectez-vous.' }, 401), 'fermee'],
+    ['une coupure', new TypeError('Failed to fetch'), 'erreur'],
+    ['une réponse sans numéro', json({}, 201), 'erreur'],
+  ])('distingue %s', async (_cas, reponse, etat) => {
+    repondre(reponse)
+
+    expect(await creerVente(VENTE)).toEqual({ etat })
   })
 })
 
