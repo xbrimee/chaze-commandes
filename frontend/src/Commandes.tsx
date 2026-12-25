@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { lireCommandes, marquerCommande, type CommandeDeGestion } from './api.ts'
+import { agirSurCommande, lireCommandes, type ActionCommande, type CommandeDeGestion } from './api.ts'
+import { Confirmation } from './Confirmation.tsx'
 import { compte, jourDeVente, majuscule, prix, telephone } from './format.ts'
 import { NOMS_REMISE } from './panier.ts'
 import type { VenteDeGestion } from './vente.ts'
@@ -22,6 +23,8 @@ export function Commandes({ vente, revenir, fermee }: ProprietesCommandes) {
   const [lecture, setLecture] = useState(0)
   // Un seul geste à la fois : la commande touchée, et si sa réponse s'est perdue.
   const [geste, setGeste] = useState<{ id: number; perdu: boolean } | null>(null)
+  // La commande que Chaze demande à annuler, avant de confirmer.
+  const [aAnnuler, setAAnnuler] = useState<number | null>(null)
   const [refus, setRefus] = useState<string | null>(null)
   const enCours = useRef(false)
   // Le numéro de la dernière demande : une réponse plus ancienne est ignorée.
@@ -77,25 +80,34 @@ export function Commandes({ vente, revenir, fermee }: ProprietesCommandes) {
     setLecture((n) => n + 1)
   }
 
-  async function marquer(commande: CommandeDeGestion) {
+  function demander(id: number | null) {
+    if (enCours.current) return
+    setAAnnuler(id)
+    // Une remise perdue n'est pas une annulation à réessayer.
+    setGeste((avant) => (avant?.id === id ? null : avant))
+  }
+
+  async function agir(commande: CommandeDeGestion, action: ActionCommande) {
     if (enCours.current) return
     enCours.current = true
     derniere.current++
     setGeste({ id: commande.id, perdu: false })
+    setAAnnuler((id) => (id === commande.id ? id : null))
     setRefus(null)
-    const resultat = await marquerCommande(commande.id, commande.etat === 'remise' ? 'attente' : 'remise')
+    const resultat = await agirSurCommande(commande.id, action)
     enCours.current = false
     // Une lecture partie pendant le geste ne sait peut-être pas qu'il a eu lieu.
     derniere.current++
     if (resultat.etat === 'fermee') return fermee()
     if (resultat.etat === 'erreur') return setGeste({ id: commande.id, perdu: true })
     setGeste(null)
+    setAAnnuler(null)
     if (resultat.etat === 'commandes') {
       changee.current = commande.id
       setEchec(false)
       setCommandes(resultat.commandes)
     } else {
-      // Le client vient d'annuler : la liste affichée n'est plus à jour.
+      // Le client vient d'annuler, ou une autre personne de marquer la commande remise.
       const { message } = resultat
       setRefus(`${nomDe(commande)} : ${message.charAt(0).toLowerCase()}${message.slice(1)}`)
       setLecture((n) => n + 1)
@@ -153,7 +165,9 @@ export function Commandes({ vente, revenir, fermee }: ProprietesCommandes) {
                 commande={commande}
                 envoi={geste !== null && !geste.perdu}
                 touchee={geste?.id === commande.id}
-                marquer={() => void marquer(commande)}
+                demandee={aAnnuler === commande.id}
+                demander={(ouvrir) => demander(ouvrir ? commande.id : null)}
+                agir={(action) => void agir(commande, action)}
               />
             ))}
           </ul>
@@ -165,7 +179,9 @@ export function Commandes({ vente, revenir, fermee }: ProprietesCommandes) {
           <ul className="liste">
             {annulees.map((commande) => (
               <li key={commande.id}>
-                <h4>{nomDe(commande)}</h4>
+                <h4 id={`commande-${commande.id}`} tabIndex={-1}>
+                  {nomDe(commande)} <span>Annulée</span>
+                </h4>
                 <Parts commande={commande} />
                 <Appel numero={commande.telephone} />
               </li>
@@ -185,13 +201,30 @@ type ProprietesServie = {
   envoi: boolean
   /** Le dernier geste porte sur cette commande : il est en cours, ou sa réponse s'est perdue. */
   touchee: boolean
-  marquer: () => void
+  /** L'annulation de cette commande attend une confirmation. */
+  demandee: boolean
+  demander: (ouvrir: boolean) => void
+  agir: (action: ActionCommande) => void
 }
 
-function Servie({ commande, envoi, touchee, marquer }: ProprietesServie) {
-  const { id, etat, remise, lieuDepose, totalXpf } = commande
+function Servie({ commande, envoi, touchee, demandee, demander, agir }: ProprietesServie) {
+  const { id, etat, nomClient, remise, lieuDepose, totalXpf } = commande
+  const annuler = useRef<HTMLButtonElement>(null)
+  const renonce = useRef(false)
+
+  // Après « Non », le focus revient à « Annuler ».
+  useLayoutEffect(() => {
+    if (!demandee && renonce.current) annuler.current?.focus()
+    renonce.current = false
+  }, [demandee])
+
+  function refuser() {
+    renonce.current = true
+    demander(false)
+  }
+
   const estRemise = etat === 'remise'
-  const libelle = estRemise ? 'Remettre en attente' : 'Remise'
+  const perdue = touchee && !envoi
   return (
     <li>
       <h3 id={`commande-${id}`} tabIndex={-1}>
@@ -207,19 +240,46 @@ function Servie({ commande, envoi, touchee, marquer }: ProprietesServie) {
         {estRemise ? 'Total' : 'À encaisser'} : {prix(totalXpf)}
       </p>
       <Appel numero={commande.telephone} />
-      <button
-        type="button"
-        className={estRemise ? 'montrer corriger' : 'bouton'}
-        aria-describedby={`commande-${id}`}
-        aria-disabled={envoi || undefined}
-        onClick={marquer}
-      >
-        {envoi && touchee ? 'Envoi…' : libelle}
-      </button>
-      {!envoi && touchee && (
-        <p role="alert" className="alerte">
-          Ce n’est peut-être pas passé. Vérifiez votre réseau, puis réessayez.
-        </p>
+      {demandee && !estRemise ? (
+        <Confirmation
+          question={`Annuler ${nomClient ? `la commande de ${nomClient}` : 'cette commande'} ? C’est définitif, et ses parts seront rendues.`}
+          oui="Oui, annuler"
+          envoi={envoi}
+          echec={perdue}
+          confirmer={() => agir('annulation')}
+          refuser={refuser}
+        />
+      ) : (
+        <>
+          <div className="choix">
+            <button
+              type="button"
+              className={estRemise ? 'montrer ecarte' : 'bouton'}
+              aria-describedby={`commande-${id}`}
+              aria-disabled={envoi || undefined}
+              onClick={() => agir(estRemise ? 'attente' : 'remise')}
+            >
+              {envoi && touchee ? 'Envoi…' : estRemise ? 'Remettre en attente' : 'Remise'}
+            </button>
+            {!estRemise && (
+              <button
+                ref={annuler}
+                type="button"
+                className="montrer ecarte"
+                aria-describedby={`commande-${id}`}
+                aria-disabled={envoi || undefined}
+                onClick={() => demander(true)}
+              >
+                Annuler
+              </button>
+            )}
+          </div>
+          {perdue && (
+            <p role="alert" className="alerte">
+              Ce n’est peut-être pas passé. Vérifiez votre réseau, puis réessayez.
+            </p>
+          )}
+        </>
       )}
     </li>
   )

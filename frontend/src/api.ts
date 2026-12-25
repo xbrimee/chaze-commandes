@@ -221,16 +221,18 @@ export async function lireCommandes(venteId: number, delaiMs?: number): Promise<
   }
 }
 
+export type ActionCommande = 'remise' | 'attente' | 'annulation'
+
 /**
- * Marque une commande remise, ou la remet en attente. Le serveur renvoie les commandes
+ * Marque une commande remise, la remet en attente ou l'annule. Le serveur renvoie les commandes
  * de la vente à jour. Après une erreur, c'est peut-être déjà fait : réessayer est sans risque.
  */
-export async function marquerCommande(
+export async function agirSurCommande(
   id: number,
-  geste: 'remise' | 'attente',
+  action: ActionCommande,
   delaiMs?: number,
 ): Promise<LectureCommandes | Refus> {
-  const envoi = await envoyer(`/api/gestion/commandes/${id}/${geste}`, {}, delaiMs)
+  const envoi = await envoyer(`/api/gestion/commandes/${id}/${action}`, {}, delaiMs)
   if (envoi.etat === 'recue') return enCommandes(envoi.corps)
   return estExpiree(envoi) ? { etat: 'fermee' } : envoi
 }
