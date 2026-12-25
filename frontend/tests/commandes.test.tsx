@@ -394,6 +394,29 @@ describe('Annuler une commande pour un client', () => {
 
     expect(bouton('Oui, annuler')).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
+    // La remise reste incertaine : renoncer à annuler ne la confirme pas.
+    fireEvent.click(bouton('Non'))
+    expect(screen.getByRole('alert')).toBeTruthy()
+  })
+
+  it('après deux réponses perdues de suite, chaque commande garde son message jusqu’à une liste relue', async () => {
+    const relue = json([{ ...LIVREE, etat: 'annulee' }, RETIREE])
+    const { appels } = await ouvrir(json([LIVREE, RETIREE]), COUPURE, COUPURE, COUPURE, relue)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Annuler' })[0]!)
+    fireEvent.click(bouton('Oui, annuler'))
+    await screen.findByRole('alert')
+
+    fireEvent.click(bouton('Remise'))
+
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2))
+    // Rouvrir la question reprend l'annulation perdue.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Annuler' })[0]!)
+    fireEvent.click(bouton('Réessayer'))
+    await waitFor(() => expect(bouton('Réessayer')).toBeTruthy())
+    expect(appels.mock.lastCall).toMatchObject(ANNULATION)
+    await revenirSurLaPage()
+    expect(await screen.findByRole('heading', { name: 'Client A Annulée' })).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('agir sur une autre commande ferme la question', async () => {
