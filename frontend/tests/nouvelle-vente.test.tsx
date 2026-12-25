@@ -108,6 +108,41 @@ describe('Préparer une vente', () => {
     expect(champ('Formule 1').getAttribute('aria-invalid')).toBeNull()
   })
 
+  it('R02 : corriger un champ retire aussi le message d’un autre qui en dépendait', async () => {
+    ouvrir(
+      REFUS({
+        dateLimite: 'La date limite est au plus tard le jour de la vente.',
+        'formules.1.nom': 'Une autre formule porte déjà ce nom.',
+        'formules.2.nom': 'Indiquez le nom de la formule.',
+      }),
+    )
+    fireEvent.click(bouton('Ajouter une formule'))
+    envoyer()
+    await screen.findByRole('alert')
+    const refuse = (nom: string) => champ(nom).getAttribute('aria-invalid') === 'true'
+
+    ecrire('Formule 1', 'végétarien')
+    expect([refuse('Formule 2'), refuse('Formule 3'), refuse('Heure de Tahiti')]).toEqual([false, true, true])
+    ecrire('Jour de la vente', '2027-01-09')
+    expect([refuse('Heure de Tahiti'), refuse('Formule 3')]).toEqual([false, true])
+  })
+
+  it('R11 : la consigne de la livraison offerte est lue avec son champ, et avec son message', async () => {
+    ouvrir(REFUS({ 'livraison.offerteDes': 'Indiquez un nombre entier, entre 1 et 1000.' }))
+    const lu = () =>
+      champ('Offerte dès (parts)')
+        .getAttribute('aria-describedby')
+        ?.split(' ')
+        .map((id) => document.getElementById(id)?.textContent)
+    const consigne = 'Laissez « Offerte dès » vide si elle ne l’est jamais.'
+    expect(lu()).toEqual([consigne])
+
+    envoyer()
+    await screen.findByRole('alert')
+
+    expect(lu()).toEqual(['Indiquez un nombre entier, entre 1 et 1000.', consigne])
+  })
+
   it('R03 : garde toujours une formule, et en propose 10 au plus', () => {
     ouvrir()
 

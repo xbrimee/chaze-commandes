@@ -84,9 +84,11 @@ export function NouvelleVente({ saisie, modifier, annuler, preparee, fermee }: P
 
   function changer(valeurs: Partial<Saisie>, champ: string) {
     if (enCours.current) return
-    modifier({ ...saisie, ...valeurs })
+    const corrigee = { ...saisie, ...valeurs }
+    modifier(corrigee)
     setProbleme(null)
-    setErreurs(({ [champ]: _corrigee, ...autres }) => autres)
+    const perimes = [champ, ...champsLies(corrigee, champ)]
+    setErreurs((avant) => Object.fromEntries(Object.entries(avant).filter(([autre]) => !perimes.includes(autre))))
   }
 
   function changerFormule(rang: number, valeurs: Partial<Saisie['formules'][number]>, champ: string) {
@@ -199,9 +201,11 @@ export function NouvelleVente({ saisie, modifier, annuler, preparee, fermee }: P
         <legend>Livraison</legend>
         <div className="duo egal">
           {champ('livraison.fraisXpf', 'Prix en francs', 'frais', ENTIER)}
-          {champ('livraison.offerteDes', 'Offerte dès (parts)', 'offerteDes', ENTIER)}
+          {champ('livraison.offerteDes', 'Offerte dès (parts)', 'offerteDes', { ...ENTIER, consigne: 'consigne-offerte' })}
         </div>
-        <p className="petit note">Laissez « Offerte dès » vide si elle ne l’est jamais.</p>
+        <p id="consigne-offerte" className="petit note">
+          Laissez « Offerte dès » vide si elle ne l’est jamais.
+        </p>
       </fieldset>
 
       <button type="submit" className="suite" aria-disabled={envoi || undefined}>
@@ -216,20 +220,32 @@ export function NouvelleVente({ saisie, modifier, annuler, preparee, fermee }: P
   )
 }
 
-type Reglages = InputHTMLAttributes<HTMLInputElement>
+/**
+ * Les champs remplis dont le message peut dépendre de celui qui change : un nom
+ * déjà pris, ou une date limite après la vente. Le serveur les revérifie à l'envoi.
+ */
+function champsLies({ limiteJour, limiteHeure, formules }: Saisie, champ: string) {
+  if (champ === 'dateVente') return limiteJour && limiteHeure ? ['dateLimite'] : []
+  if (!champ.endsWith('.nom')) return []
+  return formules.flatMap(({ nom }, rang) => (nom.trim() ? [`formules.${rang}.nom`] : []))
+}
+
+/** `consigne` : l'identifiant d'un texte d'aide, lu avec le champ. */
+type Reglages = InputHTMLAttributes<HTMLInputElement> & { consigne?: string }
 
 const ENTIER: Reglages = { inputMode: 'numeric', autoComplete: 'off', maxLength: 12 }
 
 type ProprietesChamp = Reglages & { id: string; libelle: string; erreur?: string | undefined }
 
-function Champ({ id, libelle, erreur, ...reglages }: ProprietesChamp) {
+function Champ({ id, libelle, erreur, consigne, ...reglages }: ProprietesChamp) {
+  const lusAvec = [erreur && `erreur-${id}`, consigne].filter(Boolean).join(' ')
   return (
     <div className="champ">
       <label htmlFor={id}>{libelle}</label>
       <input
         id={id}
         aria-invalid={erreur ? true : undefined}
-        aria-describedby={erreur ? `erreur-${id}` : undefined}
+        aria-describedby={lusAvec || undefined}
         {...reglages}
       />
       {erreur && (
