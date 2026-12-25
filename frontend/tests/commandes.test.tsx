@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { marquerCommande } from '../src/api.ts'
+import { agirSurCommande } from '../src/api.ts'
 import { Commandes } from '../src/Commandes.tsx'
 import type { VenteDeGestion } from '../src/vente.ts'
 
@@ -47,6 +47,7 @@ const ANNULEE = { ...LIVREE, id: 4, nomClient: 'Client D', etat: 'annulee' }
 const json = (corps: unknown, status = 200) => new Response(JSON.stringify(corps), { status })
 const EXPIREE = () => json({ code: 'CONNEXION_REQUISE', message: 'Connectez-vous pour continuer.' }, 401)
 const COUPURE = new TypeError('Failed to fetch')
+const bouton = (name: string) => screen.getByRole('button', { name })
 
 /** Affiche les commandes de la vente. La première réponse est la liste, les suivantes ses relectures. */
 async function ouvrir(...reponses: (Response | Error | Promise<Response>)[]) {
@@ -108,7 +109,7 @@ describe('Les commandes d’une vente', () => {
     expect(within(servies!).getAllByRole('listitem')).toHaveLength(2)
     expect(screen.getByRole('heading', { name: 'Commandes annulées' })).toBeTruthy()
     // Ni somme à encaisser, ni endroit où livrer : il n'y a plus rien à faire.
-    expect(lignes(annulees!)).toEqual(['Client D', '2 avec riz, 1 sans riz', '87 00 00 01'])
+    expect(lignes(annulees!)).toEqual(['Client D Annulée', '2 avec riz, 1 sans riz', '87 00 00 01'])
   })
 
   it.each([
@@ -207,7 +208,6 @@ describe('La page des commandes revient au premier plan', () => {
 })
 
 describe('Marquer une commande remise', () => {
-  const bouton = (name: string) => screen.getByRole('button', { name })
   const REFUS = () => json({ code: 'COMMANDE_ANNULEE', message: 'Cette commande a été annulée.' }, 409)
 
   it('marque la commande sans quitter la liste, puis corrige une erreur', async () => {
@@ -301,7 +301,7 @@ describe('Marquer une commande remise', () => {
     await act(async () => couper(COUPURE))
     expect(screen.getByRole('alert').textContent).toMatch(/^Ce n’est peut-être pas passé/)
 
-    fireEvent.click(within(screen.getByRole('listitem')).getByRole('button'))
+    fireEvent.click(within(screen.getByRole('listitem')).getAllByRole('button')[0]!)
 
     expect(appels.mock.lastCall![0]).toBe('/api/gestion/commandes/1/remise')
   })
@@ -330,6 +330,105 @@ describe('Marquer une commande remise', () => {
   it('traite une réponse illisible comme une erreur', async () => {
     vi.stubGlobal('fetch', async () => json([{ ...LIVREE, etat: 'perdue' }]))
 
-    expect(await marquerCommande(1, 'remise')).toEqual({ etat: 'erreur' })
+    expect(await agirSurCommande(1, 'remise')).toEqual({ etat: 'erreur' })
+  })
+})
+
+describe('Annuler une commande pour un client', () => {
+  const QUESTION = 'Annuler la commande de Client A ? C’est définitif, et ses parts seront rendues.'
+  const ANNULATION = ['/api/gestion/commandes/1/annulation', { method: 'POST' }]
+
+  it('demande d’abord, et « Non » ne change rien', async () => {
+    const { appels } = await ouvrir(json([LIVREE]))
+
+    fireEvent.click(bouton('Annuler'))
+
+    expect(document.activeElement!.textContent).toBe(QUESTION)
+    expect(screen.queryByRole('button', { name: 'Remise' })).toBeNull()
+    fireEvent.click(bouton('Non'))
+    expect(document.activeElement).toBe(bouton('Annuler'))
+    expect(appels).toHaveBeenCalledOnce()
+  })
+
+  it('R12 : annule une seule fois, et range la commande avec les annulées', async () => {
+    const { appels } = await ouvrir(json([LIVREE, RETIREE]), json([{ ...LIVREE, etat: 'annulee' }, RETIREE]))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Annuler' })[0]!)
+
+    const oui = bouton('Oui, annuler')
+    fireEvent.click(oui)
+    expect(oui.textContent).toBe('Envoi…')
+    expect(screen.queryByRole('button', { name: 'Non' })).toBeNull()
+    fireEvent.click(oui)
+
+    await waitFor(() => expect(document.activeElement!.textContent).toBe('Client A Annulée'))
+    expect(screen.getByText(/^1.commande, 1.part$/)).toBeTruthy()
+    expect(appels.mock.calls.slice(1)).toMatchObject([ANNULATION])
+  })
+
+  it('ne propose pas d’annuler une commande remise', async () => {
+    await ouvrir(json([REMISE]))
+
+    expect(screen.queryByRole('button', { name: 'Annuler' })).toBeNull()
+  })
+
+  it('R12 : après une coupure, réessaie la même annulation, sans proposer d’y renoncer', async () => {
+    const { appels } = await ouvrir(json([LIVREE]), COUPURE, json([{ ...LIVREE, etat: 'annulee' }]))
+    fireEvent.click(bouton('Annuler'))
+    fireEvent.click(bouton('Oui, annuler'))
+    expect((await screen.findByRole('alert')).textContent).toMatch(/^Ce n’est peut-être pas passé/)
+    expect(screen.queryByRole('button', { name: 'Non' })).toBeNull()
+
+    fireEvent.click(bouton('Réessayer'))
+
+    expect(await screen.findByRole('heading', { name: 'Commandes annulées' })).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(appels.mock.calls.slice(1)).toMatchObject([ANNULATION, ANNULATION])
+  })
+
+  it('une remise perdue ne passe pas pour une annulation à réessayer', async () => {
+    await ouvrir(json([LIVREE]), COUPURE)
+    fireEvent.click(bouton('Remise'))
+    await screen.findByRole('alert')
+
+    fireEvent.click(bouton('Annuler'))
+
+    expect(bouton('Oui, annuler')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('agir sur une autre commande ferme la question', async () => {
+    await ouvrir(json([LIVREE, RETIREE]), new Promise<Response>(() => {}))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Annuler' })[0]!)
+
+    fireEvent.click(bouton('Remise'))
+
+    expect(screen.queryByText(QUESTION)).toBeNull()
+    expect(screen.getAllByText('Envoi…')).toHaveLength(1)
+  })
+
+  it('dit que la commande vient d’être remise, et relit la liste', async () => {
+    const refus = { code: 'COMMANDE_REMISE', message: 'Cette commande est déjà remise.' }
+    await ouvrir(json([LIVREE]), json(refus, 409), json([{ ...LIVREE, etat: 'remise' }]))
+    fireEvent.click(bouton('Annuler'))
+    fireEvent.click(bouton('Oui, annuler'))
+
+    await waitFor(() => expect(document.activeElement!.textContent).toBe('Client A : cette commande est déjà remise.'))
+    expect(await screen.findByRole('button', { name: 'Remettre en attente' })).toBeTruthy()
+  })
+
+  it('R14 : ramène à la connexion si la session a expiré', async () => {
+    const { fermee } = await ouvrir(json([LIVREE]), EXPIREE())
+    fireEvent.click(bouton('Annuler'))
+    fireEvent.click(bouton('Oui, annuler'))
+
+    await waitFor(() => expect(fermee).toHaveBeenCalledOnce())
+  })
+
+  it('R15 : pose la question sans le nom du client', async () => {
+    await ouvrir(json([{ ...LIVREE, nomClient: null }]))
+
+    fireEvent.click(bouton('Annuler'))
+
+    expect(document.activeElement!.textContent).toMatch(/^Annuler cette commande \?/)
   })
 })
