@@ -648,6 +648,16 @@ fieldset {
   overflow-wrap: anywhere;
 }
 
+.liste p + .bouton {
+  margin-top: 12px;
+}
+
+/* À droite, loin de « Remise » : un double appui ne défait pas le geste. */
+.corriger {
+  display: block;
+  margin-left: auto;
+}
+
 .partie {
   margin-top: 28px;
   font: 300 22px / 1.2 News, serif;

@@ -215,12 +215,24 @@ export async function lireCommandes(venteId: number, delaiMs?: number): Promise<
   try {
     const { reponse, corps } = await demander(`${VENTES}/${venteId}/commandes`, {}, delaiMs)
     if (reponse.status === 401) return { etat: 'fermee' }
-    return reponse.ok && Array.isArray(corps) && corps.every(estCommandeDeGestion)
-      ? { etat: 'commandes', commandes: corps }
-      : { etat: 'erreur' }
+    return reponse.ok ? enCommandes(corps) : { etat: 'erreur' }
   } catch {
     return { etat: 'erreur' }
   }
+}
+
+/**
+ * Marque une commande remise, ou la remet en attente. Le serveur renvoie les commandes
+ * de la vente à jour. Après une erreur, c'est peut-être déjà fait : réessayer est sans risque.
+ */
+export async function marquerCommande(
+  id: number,
+  geste: 'remise' | 'attente',
+  delaiMs?: number,
+): Promise<LectureCommandes | Refus> {
+  const envoi = await envoyer(`/api/gestion/commandes/${id}/${geste}`, {}, delaiMs)
+  if (envoi.etat === 'recue') return enCommandes(envoi.corps)
+  return estExpiree(envoi) ? { etat: 'fermee' } : envoi
 }
 
 export type ActionVente = 'ouverture' | 'fermeture' | 'suppression'
@@ -260,6 +272,11 @@ const estExpiree = (envoi: Refus | { etat: 'erreur' }) =>
 const enVentes = (corps: unknown): LectureVentes =>
   Array.isArray(corps) && corps.every(estVenteDeGestion)
     ? { etat: 'ventes', ventes: corps }
+    : { etat: 'erreur' }
+
+const enCommandes = (corps: unknown): LectureCommandes =>
+  Array.isArray(corps) && corps.every(estCommandeDeGestion)
+    ? { etat: 'commandes', commandes: corps }
     : { etat: 'erreur' }
 
 type Objet = Record<string, unknown>

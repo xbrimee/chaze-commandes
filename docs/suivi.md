@@ -40,3 +40,4 @@ Ces scénarios sont joués en entier avant chaque vente.
 | S8 | livraison à 100 F, offerte dès 3 parts | commander 2 parts livrées, puis 3 parts livrées | 2 100 F, puis livraison offerte |
 | S9 | commande enregistrée, date limite passée | ouvrir le lien donné à la confirmation | la commande et son montant, sans nom ni téléphone |
 | S10 | un téléphone connecté à la gestion | changer le mot de passe, relancer le serveur, puis ouvrir `/gestion` sur ce téléphone | le mot de passe est redemandé |
+| S11 | commande de 1 part, avant la date limite | appuyer sur « Remise » dans la gestion, puis ouvrir le lien du client | la commande est remise, et le client ne peut plus l'annuler |
