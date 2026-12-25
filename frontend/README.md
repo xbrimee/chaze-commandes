@@ -27,6 +27,7 @@ Le site a trois pages : la commande d'un client, à `/commande/<jeton>` (D13), l
 | `src/PageGestion.tsx` | la page de Chaze : chargement, connexion, espace, erreur |
 | `src/Connexion.tsx` | le formulaire du mot de passe de la gestion |
 | `src/Ventes.tsx` | dans l'espace de gestion, la liste des ventes, et les boutons pour ouvrir, fermer et supprimer |
+| `src/saisie-vente.ts` | la saisie d'une nouvelle vente, reprise de la dernière, et la demande envoyée au serveur |
 | `src/api.ts` | les appels à l'API |
 | `src/chaze.ts` | le numéro public de Chaze, donné quand les commandes sont fermées |
 | `src/format.ts` | les prix, les dates en heure de Tahiti, les parts et la livraison, en toutes lettres |

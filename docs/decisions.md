@@ -56,6 +56,10 @@ Tout ce qui vient du navigateur peut être faux ou incomplet. Zod décrit la for
 
 Le navigateur crée une clé par commande et la renvoie telle quelle s'il réessaie. La base n'accepte chaque clé qu'une fois. Un envoi déjà reçu obtient donc la confirmation de la première commande, même si la vente est fermée ou épuisée depuis (R17). Un envoi refusé ne laisse aucune trace : le client peut corriger sa commande et la renvoyer avec la même clé.
 
+Une vente préparée a sa clé aussi. Quand la connexion se coupe avant la réponse, un navigateur comme Chrome peut renvoyer la demande tout seul : la page n'en sait rien, et seul le serveur peut éviter le double.
+
+Accepté : la clé est effacée avec sa vente. Un vieil envoi reçu après la suppression recréerait la vente, mais seulement « préparée » : les clients ne la voient pas, et elle se supprime de nouveau.
+
 Écarté : comparer le nom, le téléphone et les parts. Un client peut vouloir passer deux commandes identiques.
 
 ## D11 : les frais de livraison sont enregistrés avec la vente

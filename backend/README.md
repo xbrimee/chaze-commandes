@@ -50,7 +50,7 @@ Les tests de `simultane.test.ts` demandent un PostgreSQL complet, dont l'adresse
 | `GET /api/gestion/session` | `{ "connecte": true }` si la session est valable |
 | `POST /api/gestion/deconnexion` | `{ "connecte": false }`, session fermée et cookie effacé |
 | `GET /api/gestion/ventes` | toutes les ventes, la plus récente en premier |
-| `POST /api/gestion/ventes` | 201 avec `{ "id": 1 }`, une vente préparée que les clients ne voient pas encore ; sinon un refus |
+| `POST /api/gestion/ventes` | 201 avec `{ "id": 1 }`, une vente préparée que les clients ne voient pas encore, la même pour une `cleEnvoi` déjà reçue ; sinon un refus |
 | `POST /api/gestion/ventes/:id/ouverture` | la liste à jour, cette vente ouverte aux clients ; sinon un refus |
 | `POST /api/gestion/ventes/:id/fermeture` | la liste à jour, cette vente retirée du site, ses commandes gardées ; sinon un refus |
 | `DELETE /api/gestion/ventes/:id` | la liste à jour, sans cette vente préparée ; sinon un refus |
@@ -129,6 +129,7 @@ Exemple de demande pour `POST /api/gestion/ventes` :
 
 ```json
 {
+  "cleEnvoi": "3f0c2a9e-5b1d-4c7a-9e42-8d6f1b2a7c30",
   "plat": "Porc au caramel",
   "dateVente": "2027-01-08",
   "dateLimite": "2027-01-06T20:00:00-10:00",

@@ -1,5 +1,6 @@
 import type { Demande } from './commande.ts'
 import type { Remise } from './panier.ts'
+import type { DemandeVente } from './saisie-vente.ts'
 import type { Vente, VenteDeGestion } from './vente.ts'
 
 export type Lecture = { etat: 'vente'; vente: Vente } | { etat: 'aucune' } | { etat: 'erreur' }
@@ -60,7 +61,8 @@ export async function lireCommande(jeton: string, delaiMs?: number): Promise<Lec
   }
 }
 
-type Refus = { etat: 'refusee'; code: string; message: string }
+/** `champs` donne le message de chaque champ à corriger, par exemple `formules.0.nom`. */
+type Refus = { etat: 'refusee'; code: string; message: string; champs?: Record<string, string> }
 
 export type Envoi =
   | { etat: 'enregistree'; commande: CommandeEnregistree }
@@ -166,9 +168,9 @@ async function envoyer(
     const { reponse, corps } = await demander(adresse, { method: 'POST', ...options }, delaiMs)
     if (reponse.ok) return { etat: 'recue', corps }
     if (reponse.status < 500 && estObjet(corps)) {
-      const { code, message } = corps
+      const { code, message, champs } = corps
       if (typeof code === 'string' && typeof message === 'string') {
-        return { etat: 'refusee', code, message }
+        return { etat: 'refusee', code, message, ...(sontTextes(champs) && { champs }) }
       }
     }
     return { etat: 'erreur' }
@@ -208,9 +210,26 @@ export async function agirSurVente(
       ? await envoyer(`${VENTES}/${id}`, { method: 'DELETE' }, delaiMs)
       : await envoyer(`${VENTES}/${id}/${action}`, {}, delaiMs)
   if (envoi.etat === 'recue') return enVentes(envoi.corps)
-  const expiree = envoi.etat === 'refusee' && envoi.code === 'CONNEXION_REQUISE'
-  return expiree ? { etat: 'fermee' } : envoi
+  return estExpiree(envoi) ? { etat: 'fermee' } : envoi
 }
+
+/**
+ * Prépare une vente, que les clients ne voient pas encore. Après une erreur, elle est
+ * peut-être enregistrée : renvoyée avec la même clé, elle ne sera pas en double (R17).
+ */
+export async function creerVente(
+  demande: DemandeVente & { cleEnvoi: string },
+  delaiMs?: number,
+): Promise<{ etat: 'creee' } | { etat: 'fermee' } | Refus | { etat: 'erreur' }> {
+  const envoi = await envoyer(VENTES, enJson(demande), delaiMs)
+  if (envoi.etat === 'recue') {
+    return { etat: estObjet(envoi.corps) && estEntier(envoi.corps.id) ? 'creee' : 'erreur' }
+  }
+  return estExpiree(envoi) ? { etat: 'fermee' } : envoi
+}
+
+const estExpiree = (envoi: Refus | { etat: 'erreur' }) =>
+  envoi.etat === 'refusee' && envoi.code === 'CONNEXION_REQUISE'
 
 const enVentes = (corps: unknown): LectureVentes =>
   Array.isArray(corps) && corps.every(estVenteDeGestion)
@@ -220,6 +239,8 @@ const enVentes = (corps: unknown): LectureVentes =>
 type Objet = Record<string, unknown>
 
 const estObjet = (valeur: unknown): valeur is Objet => typeof valeur === 'object' && valeur !== null
+const sontTextes = (valeur: unknown): valeur is Record<string, string> =>
+  estObjet(valeur) && Object.values(valeur).every((texte) => typeof texte === 'string')
 const estEntier = (valeur: unknown) => Number.isInteger(valeur) && (valeur as number) >= 0
 const estDate = (valeur: unknown) => typeof valeur === 'string' && !Number.isNaN(Date.parse(valeur))
 // « 2027-02-30 » deviendrait le 2 mars : le jour relu doit être celui qui a été reçu.
@@ -227,7 +248,11 @@ const estJour = (valeur: unknown) =>
   estDate(valeur) && new Date(valeur as string).toISOString().slice(0, 10) === valeur
 
 /** Vérifie tout ce que la page lit, et seulement ça. */
-function estVente(corps: unknown): corps is Vente {
+const estVente = (corps: unknown): corps is Vente =>
+  estVenteDecrite(corps) && typeof corps.commandesOuvertes === 'boolean'
+
+/** Ce qu'une vente a en commun pour un client et pour la gestion. */
+function estVenteDecrite(corps: unknown): corps is Omit<Vente, 'commandesOuvertes'> & Objet {
   if (!estObjet(corps) || !estObjet(corps.livraison) || !Array.isArray(corps.formules)) return false
   const { livraison, formules } = corps
   return (
@@ -235,7 +260,6 @@ function estVente(corps: unknown): corps is Vente {
     estJour(corps.dateVente) &&
     estDate(corps.dateLimite) &&
     estEntier(corps.partsRestantes) &&
-    typeof corps.commandesOuvertes === 'boolean' &&
     estEntier(livraison.fraisXpf) &&
     (livraison.offerteDes === null || estEntier(livraison.offerteDes)) &&
     formules.every(
@@ -251,13 +275,9 @@ function estVente(corps: unknown): corps is Vente {
 const ETATS_VENTE = new Set(['preparee', 'ouverte', 'fermee'])
 
 const estVenteDeGestion = (vente: unknown): vente is VenteDeGestion =>
-  estObjet(vente) &&
+  estVenteDecrite(vente) &&
   estEntier(vente.id) &&
-  typeof vente.plat === 'string' &&
-  estJour(vente.dateVente) &&
-  estDate(vente.dateLimite) &&
   ETATS_VENTE.has(vente.etat as string) &&
-  estEntier(vente.partsRestantes) &&
   estEntier(vente.partsTotal) &&
   typeof vente.limitePassee === 'boolean'
 

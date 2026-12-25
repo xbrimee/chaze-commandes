@@ -5,6 +5,7 @@ import { migrer } from '../src/base/migrer.ts'
 import { annulerCommande } from '../src/services/annulation.ts'
 import { enregistrerCommande } from '../src/services/commande.ts'
 import { fermerVente, ouvrirVente } from '../src/services/etat-vente.ts'
+import { preparerVente } from '../src/services/gestion-ventes.ts'
 import { creerVente } from './creer-vente.ts'
 import { ouvrirPostgres } from './postgres-complet.ts'
 
@@ -176,6 +177,24 @@ describe.skipIf(!adresse && !process.env.CI)('Des commandes au même instant', (
        FROM vente v JOIN commande c ON c.vente_id = v.id`,
     )
     expect(rows).toEqual([{ restantes: 0, etat: 'enregistree' }])
+  }, 30_000)
+
+  it('R17 : la même vente envoyée 5 fois au même instant, une seule préparée', async () => {
+    const vente = {
+      cleEnvoi: randomUUID(),
+      plat: 'Porc au caramel',
+      dateVente: '2027-01-08',
+      dateLimite: '2027-01-06T20:00:00-10:00',
+      parts: 20,
+      livraison: { fraisXpf: 100, offerteDes: 3 },
+      formules: [{ nom: 'avec riz', prixXpf: 1000 }],
+    }
+
+    const numeros = await Promise.all(Array.from({ length: 5 }, () => preparerVente(base, vente, MIDI)))
+
+    expect(numeros).toEqual(Array(5).fill(numeros[0]))
+    const { rows } = await base.query('SELECT id, (SELECT count(*)::int FROM formule) AS formules FROM vente')
+    expect(rows).toEqual([{ id: numeros[0], formules: 1 }])
   }, 30_000)
 
   const MIDI = new Date('2027-01-06T12:00:00-10:00')

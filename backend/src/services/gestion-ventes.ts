@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { Base } from '../base/base.ts'
-import { ajouterVente, type NouvelleVente } from '../depots/vente.ts'
+import { ajouterVente, trouverVenteEnvoyee, type NouvelleVente } from '../depots/vente.ts'
 import { Refus } from './refus.ts'
 
 const INCOMPLETE = 'La demande est incomplète.'
@@ -28,6 +28,7 @@ const schema = (maintenant: Date) =>
   z
     .object(
       {
+        cleEnvoi: z.uuid(INCOMPLETE),
         plat: texte('Indiquez le plat.'),
         dateVente: z.iso.date('Indiquez le jour de la vente.'),
         // Un instant avec son décalage : l'heure ne dépend ni du téléphone, ni du serveur.
@@ -69,11 +70,21 @@ function signalerDoublons(formules: Partial<z.output<typeof formule>>[], context
   })
 }
 
-/** Prépare une vente, que les clients ne voient pas encore. Renvoie son numéro. */
+/**
+ * Prépare une vente, que les clients ne voient pas encore. Renvoie son numéro, le
+ * même pour un envoi reçu deux fois (R17).
+ */
 export async function preparerVente(base: Base, corps: unknown, maintenant: Date) {
-  const vente = lireVente(corps, maintenant)
+  const envoi = z.object({ cleEnvoi: z.uuid() }).safeParse(corps)
   // Une vente et ses formules ensemble, ou rien (R03).
-  return base.transaction((connexion) => ajouterVente(connexion, vente))
+  return base.transaction(async (connexion) => {
+    // Avant les contrôles : la date limite a pu passer depuis le premier envoi.
+    const deja = envoi.success && (await trouverVenteEnvoyee(connexion, envoi.data.cleEnvoi))
+    if (deja) return deja
+    const vente = lireVente(corps, maintenant)
+    // Null si le même envoi, arrivé au même instant, vient de l'enregistrer.
+    return (await ajouterVente(connexion, vente)) ?? trouverVenteEnvoyee(connexion, vente.cleEnvoi)
+  })
 }
 
 function lireVente(corps: unknown, maintenant: Date): NouvelleVente {

@@ -55,12 +55,12 @@ export function preparerDemande(
   }
 }
 
-/** Une clé d'envoi, et la commande pour laquelle elle a été créée. */
+/** Une clé d'envoi, et la commande ou la vente pour laquelle elle a été créée. */
 export type Cle = { cle: string; contenu: string }
 
 /**
- * R17 : la même commande renvoyée, après une coupure par exemple, garde sa clé, et le
- * serveur ne l'enregistre qu'une fois. Une commande changée reçoit une nouvelle clé.
+ * R17 : la même demande renvoyée, après une coupure par exemple, garde sa clé, et le
+ * serveur ne l'enregistre qu'une fois. Une demande changée reçoit une nouvelle clé.
  */
 export function cleEnvoi(
   precedente: Cle | null,

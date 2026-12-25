@@ -11,6 +11,8 @@ const OUVERTE = {
   partsTotal: 20,
   partsRestantes: 12,
   limitePassee: false,
+  livraison: { fraisXpf: 100, offerteDes: 3 },
+  formules: [{ id: 1, nom: 'avec riz', prixXpf: 1000 }],
 }
 const PREPAREE = { ...OUVERTE, id: 2, plat: 'Poulet citron', etat: 'preparee', partsRestantes: 20 }
 const FERMEE = { ...OUVERTE, etat: 'fermee' }

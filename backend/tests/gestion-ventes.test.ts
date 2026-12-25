@@ -12,6 +12,7 @@ const EMPREINTE = empreinteMotDePasse(MOT_DE_PASSE)
 const MAINTENANT = new Date('2027-01-02T12:00:00-10:00')
 
 const VENTE = {
+  cleEnvoi: '3f0c2a9e-5b1d-4c7a-9e42-8d6f1b2a7c30',
   plat: 'Porc au caramel',
   dateVente: '2027-01-08',
   dateLimite: '2027-01-06T20:00:00-10:00',
@@ -82,6 +83,7 @@ describe('POST /api/gestion/ventes', () => {
         parts_restantes: 20,
         frais_livraison_xpf: 100,
         livraison_offerte_des: 3,
+        cle_envoi: VENTE.cleEnvoi,
       },
     ])
     expect(await lire('formule')).toMatchObject([
@@ -97,6 +99,40 @@ describe('POST /api/gestion/ventes', () => {
     expect(await lire('vente')).toMatchObject([
       { frais_livraison_xpf: 0, livraison_offerte_des: null },
     ])
+  })
+
+  it('R17 : le même envoi reçu deux fois ne prépare qu’une vente', async () => {
+    for (let i = 0; i < 2; i++) {
+      const reponse = await envoyer(VENTE)
+      expect(reponse.status).toBe(201)
+      expect(await reponse.json()).toEqual({ id: 1 })
+    }
+
+    expect(await lire('vente')).toHaveLength(1)
+    expect(await lire('formule')).toHaveLength(2)
+    await envoyer({ ...VENTE, cleEnvoi: randomUUID() })
+    expect(await lire('vente')).toHaveLength(2)
+  })
+
+  it('R17 : retrouve une vente déjà préparée, même renvoyée après sa date limite', async () => {
+    await envoyer(VENTE)
+    const renvoyer = (cleEnvoi: string) =>
+      app(new Date(VENTE.dateLimite)).request('/api/gestion/ventes', {
+        method: 'POST',
+        headers: { Cookie },
+        body: JSON.stringify({ ...VENTE, cleEnvoi }),
+      })
+
+    const reponse = await renvoyer(VENTE.cleEnvoi)
+
+    expect(reponse.status).toBe(201)
+    expect(await reponse.json()).toEqual({ id: 1 })
+    expect((await renvoyer(randomUUID())).status).toBe(400)
+    expect(await lire('vente')).toHaveLength(1)
+  })
+
+  it.each([undefined, 'abc'])('R17 : refuse un envoi avec la clé « %s »', async (cleEnvoi) => {
+    await attendreRefus({ ...VENTE, cleEnvoi }, { cleEnvoi: 'La demande est incomplète.' })
   })
 
   it('R03 : refuse une vente sans formule', async () => {
@@ -115,6 +151,7 @@ describe('POST /api/gestion/ventes', () => {
   it('R02, R10 : signale en une fois tous les champs à corriger', async () => {
     await attendreRefus(
       {
+        cleEnvoi: VENTE.cleEnvoi,
         plat: ' ',
         dateVente: '2027-02-29',
         dateLimite: '2027-01-06T20:00',
