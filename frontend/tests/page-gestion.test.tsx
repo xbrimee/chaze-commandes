@@ -113,6 +113,8 @@ describe('La page /gestion', () => {
     await ouvrir(OUVERTE(), json({ connecte: false }), OUVERTE())
     fireEvent.click(await screen.findByRole('button', { name: 'Fermer' }))
     fireEvent.click(bouton('Oui, fermer'))
+    const fermeture = ['/api/gestion/ventes/1/fermeture', expect.objectContaining({ method: 'POST' })]
+    expect(ventes).toHaveBeenLastCalledWith(...fermeture)
     fireEvent.click(bouton('Se déconnecter'))
     fireEvent.change(await screen.findByLabelText('Mot de passe'), { target: { value: 'k7mp-x4qd-9wtr-h2nb' } })
     fireEvent.click(bouton('Se connecter'))
