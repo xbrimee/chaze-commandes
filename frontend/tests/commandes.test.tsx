@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { marquerCommande } from '../src/api.ts'
 import { Commandes } from '../src/Commandes.tsx'
 import type { VenteDeGestion } from '../src/vente.ts'
 
@@ -202,5 +203,106 @@ describe('La page des commandes revient au premier plan', () => {
     await act(async () => repondre(json([LIVREE])))
 
     expect(screen.getByRole('heading', { name: /Client B/ })).toBeTruthy()
+  })
+})
+
+describe('Marquer une commande remise', () => {
+  const bouton = (name: string) => screen.getByRole('button', { name })
+  const REFUS = () => json({ code: 'COMMANDE_ANNULEE', message: 'Cette commande a été annulée.' }, 409)
+
+  it('marque la commande sans quitter la liste, puis corrige une erreur', async () => {
+    const { appels } = await ouvrir(json([LIVREE]), json([{ ...LIVREE, etat: 'remise' }]), json([LIVREE]))
+
+    // Un second appui trop rapide n'envoie rien de plus.
+    const remise = bouton('Remise')
+    fireEvent.click(remise)
+    expect(remise.textContent).toBe('Envoi…')
+    fireEvent.click(remise)
+
+    // Le nom reçoit le focus, pas le bouton qui corrige : un appui de trop ne défait rien.
+    await waitFor(() => expect(document.activeElement!.textContent).toBe('Client A Remise'))
+    expect(screen.getByText('Tout est remis.')).toBeTruthy()
+    fireEvent.click(bouton('Remettre en attente'))
+
+    await waitFor(() => expect(document.activeElement!.textContent).toBe('Client A À remettre'))
+    expect(appels.mock.calls.slice(1)).toMatchObject([
+      ['/api/gestion/commandes/1/remise', { method: 'POST' }],
+      ['/api/gestion/commandes/1/attente', { method: 'POST' }],
+    ])
+  })
+
+  it('n’agit que sur une commande à la fois', async () => {
+    const { appels } = await ouvrir(json([LIVREE, RETIREE]), new Promise<Response>(() => {}))
+    const [premier, second] = screen.getAllByRole('button', { name: 'Remise' })
+
+    fireEvent.click(premier!)
+    fireEvent.click(second!)
+
+    expect(second!.getAttribute('aria-disabled')).toBe('true')
+    expect(appels).toHaveBeenCalledTimes(2)
+  })
+
+  it('R12 : ne propose rien pour une commande annulée', async () => {
+    await ouvrir(json([ANNULEE]))
+
+    expect(within(screen.getByRole('listitem')).queryByRole('button')).toBeNull()
+  })
+
+  it('R12 : dit que le client vient d’annuler, et relit la liste', async () => {
+    await ouvrir(json([LIVREE, RETIREE]), REFUS(), json([RETIREE, { ...LIVREE, etat: 'annulee' }]))
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remise' })[0]!)
+
+    await waitFor(() => expect(document.activeElement!.textContent).toBe('Client A : cette commande a été annulée.'))
+    expect(await screen.findByRole('heading', { name: 'Commandes annulées' })).toBeTruthy()
+  })
+
+  it('après une coupure, dit que ce n’est peut-être pas passé, puis réessaie', async () => {
+    await ouvrir(json([LIVREE]), COUPURE, json([{ ...LIVREE, etat: 'remise' }]))
+    fireEvent.click(bouton('Remise'))
+    expect((await screen.findByRole('alert')).textContent).toMatch(/^Ce n’est peut-être pas passé/)
+
+    fireEvent.click(bouton('Remise'))
+
+    expect(await screen.findByRole('button', { name: 'Remettre en attente' })).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('après une coupure, une liste relue donne la réponse : le message disparaît', async () => {
+    await ouvrir(json([LIVREE]), COUPURE, json([{ ...LIVREE, etat: 'remise' }]))
+    fireEvent.click(bouton('Remise'))
+    await screen.findByRole('alert')
+
+    await revenirSurLaPage()
+
+    expect(await screen.findByRole('button', { name: 'Remettre en attente' })).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('une lecture commencée avant le geste ne l’efface pas', async () => {
+    let repondre = (_reponse: Response) => {}
+    const lente = new Promise<Response>((resoudre) => (repondre = resoudre))
+    await ouvrir(json([LIVREE]), lente, json([{ ...LIVREE, etat: 'remise' }]))
+    await revenirSurLaPage()
+    fireEvent.click(bouton('Remise'))
+    await screen.findByRole('button', { name: 'Remettre en attente' })
+
+    await act(async () => repondre(json([LIVREE])))
+
+    expect(bouton('Remettre en attente')).toBeTruthy()
+  })
+
+  it('R14 : ramène à la connexion si la session a expiré', async () => {
+    const { fermee } = await ouvrir(json([LIVREE]), EXPIREE())
+
+    fireEvent.click(bouton('Remise'))
+
+    await waitFor(() => expect(fermee).toHaveBeenCalledOnce())
+  })
+
+  it('traite une réponse illisible comme une erreur', async () => {
+    vi.stubGlobal('fetch', async () => json([{ ...LIVREE, etat: 'perdue' }]))
+
+    expect(await marquerCommande(1, 'remise')).toEqual({ etat: 'erreur' })
   })
 })
