@@ -14,7 +14,10 @@ const VENTE: VenteDeGestion = {
   partsRestantes: 12,
   limitePassee: true,
   livraison: { fraisXpf: 100, offerteDes: 3 },
-  formules: [{ id: 1, nom: 'avec riz', prixXpf: 1000 }],
+  formules: [
+    { id: 1, nom: 'avec riz', prixXpf: 1000 },
+    { id: 2, nom: 'sans riz', prixXpf: 1300 },
+  ],
 }
 
 const LIVREE = {
@@ -48,6 +51,9 @@ const json = (corps: unknown, status = 200) => new Response(JSON.stringify(corps
 const EXPIREE = () => json({ code: 'CONNEXION_REQUISE', message: 'Connectez-vous pour continuer.' }, 401)
 const COUPURE = new TypeError('Failed to fetch')
 const bouton = (name: string) => screen.getByRole('button', { name })
+/** Le bouton de la commande de ce client. */
+const boutonDe = (client: string, name: string) =>
+  within(screen.getByRole('heading', { name: new RegExp(`^${client}`) }).closest('li')!).getByRole('button', { name })
 
 /** Affiche les commandes de la vente. La première réponse est la liste, les suivantes ses relectures. */
 async function ouvrir(...reponses: (Response | Error | Promise<Response>)[]) {
@@ -67,6 +73,12 @@ async function ouvrir(...reponses: (Response | Error | Promise<Response>)[]) {
 const lignes = (element: Element) =>
   [...element.querySelectorAll('h3, h4, p')].map((ligne) => ligne.textContent!.replaceAll('\u00a0', ' '))
 
+/** Les lignes hors des listes : ce qu'il faut préparer, puis chaque trajet et ce qu'il y reste. */
+const recapitulatif = () =>
+  [...document.querySelectorAll('h3, p')]
+    .filter((ligne) => !ligne.closest('li'))
+    .map((ligne) => ligne.textContent!.replaceAll('\u00a0', ' '))
+
 /** La page passe au second plan, puis revient. */
 async function revenirSurLaPage() {
   for (const etat of ['hidden', 'visible']) {
@@ -82,20 +94,20 @@ afterEach(() => {
 })
 
 describe('Les commandes d’une vente', () => {
-  it('R11, R18 : montre chaque commande, dans l’ordre reçu, avec ce qu’il faut pour la servir', async () => {
+  it('R11, R18 : montre chaque commande avec ce qu’il faut pour la servir', async () => {
     const { appels } = await ouvrir(json([REMISE, LIVREE, RETIREE]))
 
     expect(appels.mock.calls[0]![0]).toBe('/api/gestion/ventes/7/commandes')
     expect(screen.getAllByRole('listitem').map(lignes)).toEqual([
-      ['Client C Remise', '1 avec riz', 'Retrait à Maroe', 'Total : 1 000 F', '89 00 00 02'],
+      ['Client C Remise', '1 avec riz', 'Total : 1 000 F', '89 00 00 02'],
+      ['Client B À remettre', '1 avec riz', 'À encaisser : 1 000 F', '89 00 00 02'],
       [
         'Client A À remettre',
         '2 avec riz, 1 sans riz',
-        'Livraison vers Fare : Portail bleu',
+        'À déposer : Portail bleu',
         'À encaisser : 3 300 F',
         '87 00 00 01',
       ],
-      ['Client B À remettre', '1 avec riz', 'Retrait à Maroe', 'À encaisser : 1 000 F', '89 00 00 02'],
     ])
     expect(screen.getByRole('link', { name: /87.00.00.01/ }).getAttribute('href')).toBe('tel:+68987000001')
   })
@@ -105,8 +117,7 @@ describe('Les commandes d’une vente', () => {
 
     expect(screen.getByText(/^2.commandes, 4.parts$/)).toBeTruthy()
     expect(screen.getByText('1 à remettre')).toBeTruthy()
-    const [servies, annulees] = screen.getAllByRole('list')
-    expect(within(servies!).getAllByRole('listitem')).toHaveLength(2)
+    const annulees = screen.getAllByRole('list').at(-1)
     expect(screen.getByRole('heading', { name: 'Commandes annulées' })).toBeTruthy()
     // Ni somme à encaisser, ni endroit où livrer : il n'y a plus rien à faire.
     expect(lignes(annulees!)).toEqual(['Client D Annulée', '2 avec riz, 1 sans riz', '87 00 00 01'])
@@ -128,8 +139,11 @@ describe('Les commandes d’une vente', () => {
     expect(lignes(screen.getByRole('listitem'))).toEqual([
       'Coordonnées effacées À remettre',
       '2 avec riz, 1 sans riz',
-      'Livraison vers Fare',
       'À encaisser : 3 300 F',
+    ])
+    expect(recapitulatif().slice(-2)).toEqual([
+      'Livraison vers Fare',
+      'Reste 1 commande : 2 avec riz, 1 sans riz',
     ])
   })
 
@@ -163,6 +177,68 @@ describe('Les commandes d’une vente', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Les ventes' }))
 
     expect(revenir).toHaveBeenCalledOnce()
+  })
+})
+
+describe('Le récapitulatif', () => {
+  const PAREA = { ...LIVREE, id: 5, nomClient: 'Client E', remise: 'parea', etat: 'remise' }
+
+  it('R11, R12 : compte les parts à préparer, puis ce qui reste à remettre par trajet', async () => {
+    await ouvrir(json([PAREA, LIVREE, ANNULEE, REMISE, RETIREE, { ...LIVREE, id: 6 }]))
+
+    expect(recapitulatif()).toEqual([
+      'Vendredi 8 janvier',
+      '5 commandes, 11 parts',
+      'À préparer : 8 avec riz, 3 sans riz',
+      '3 à remettre',
+      'Retrait à Maroe',
+      'Reste 1 commande : 1 avec riz',
+      'Livraison vers Fare',
+      'Reste 2 commandes : 4 avec riz, 2 sans riz',
+      'Livraison vers Parea',
+      'Tout est remis.',
+      'Commandes annulées',
+    ])
+  })
+
+  it('ne montre ni trajet vide, ni formule que personne n’a commandée', async () => {
+    await ouvrir(json([RETIREE]))
+
+    expect(recapitulatif().slice(2)).toEqual([
+      'À préparer : 1 avec riz',
+      '1 à remettre',
+      'Retrait à Maroe',
+      'Reste 1 commande : 1 avec riz',
+    ])
+  })
+
+  it('R12 : une remise ne change pas ce qu’il faut préparer, une annulation oui', async () => {
+    const remise = { ...LIVREE, etat: 'remise' }
+    await ouvrir(json([LIVREE, RETIREE]), json([remise, RETIREE]), json([remise, { ...RETIREE, etat: 'annulee' }]))
+
+    fireEvent.click(boutonDe('Client A', 'Remise'))
+    await screen.findByText('Tout est remis.')
+    expect(recapitulatif()).toContain('À préparer : 3 avec riz, 1 sans riz')
+
+    fireEvent.click(bouton('Annuler'))
+    fireEvent.click(bouton('Oui, annuler'))
+    await screen.findByRole('heading', { name: 'Commandes annulées' })
+    expect(recapitulatif()).toContain('À préparer : 2 avec riz, 1 sans riz')
+    expect(screen.queryByRole('heading', { name: 'Retrait à Maroe' })).toBeNull()
+  })
+
+  it('range une nouvelle commande dans son trajet, à la suite des autres', async () => {
+    const nouvelle = { ...RETIREE, id: 8, nomClient: 'Client F' }
+    await ouvrir(json([RETIREE, LIVREE]), json([RETIREE, LIVREE, nouvelle]))
+
+    await revenirSurLaPage()
+
+    await screen.findByRole('heading', { name: /Client F/ })
+    const [maroe] = screen.getAllByRole('list')
+    expect(within(maroe!).getAllByRole('listitem').map((ligne) => lignes(ligne)[0])).toEqual([
+      'Client B À remettre',
+      'Client F À remettre',
+    ])
   })
 })
 
@@ -251,7 +327,7 @@ describe('Marquer une commande remise', () => {
   it('R12 : dit que le client vient d’annuler, et relit la liste', async () => {
     await ouvrir(json([LIVREE, RETIREE]), REFUS(), json([RETIREE, { ...LIVREE, etat: 'annulee' }]))
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Remise' })[0]!)
+    fireEvent.click(boutonDe('Client A', 'Remise'))
 
     await waitFor(() => expect(document.activeElement!.textContent).toBe('Client A : cette commande a été annulée.'))
     expect(await screen.findByRole('heading', { name: 'Commandes annulées' })).toBeTruthy()
@@ -352,7 +428,7 @@ describe('Annuler une commande pour un client', () => {
 
   it('R12 : annule une seule fois, et range la commande avec les annulées', async () => {
     const { appels } = await ouvrir(json([LIVREE, RETIREE]), json([{ ...LIVREE, etat: 'annulee' }, RETIREE]))
-    fireEvent.click(screen.getAllByRole('button', { name: 'Annuler' })[0]!)
+    fireEvent.click(boutonDe('Client A', 'Annuler'))
 
     const oui = bouton('Oui, annuler')
     fireEvent.click(oui)
@@ -402,7 +478,7 @@ describe('Annuler une commande pour un client', () => {
   it('après deux réponses perdues de suite, chaque commande garde son message jusqu’à une liste relue', async () => {
     const relue = json([{ ...LIVREE, etat: 'annulee' }, RETIREE])
     const { appels } = await ouvrir(json([LIVREE, RETIREE]), COUPURE, COUPURE, COUPURE, relue)
-    fireEvent.click(screen.getAllByRole('button', { name: 'Annuler' })[0]!)
+    fireEvent.click(boutonDe('Client A', 'Annuler'))
     fireEvent.click(bouton('Oui, annuler'))
     await screen.findByRole('alert')
 
@@ -410,7 +486,7 @@ describe('Annuler une commande pour un client', () => {
 
     await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2))
     // Rouvrir la question reprend l'annulation perdue.
-    fireEvent.click(screen.getAllByRole('button', { name: 'Annuler' })[0]!)
+    fireEvent.click(boutonDe('Client A', 'Annuler'))
     fireEvent.click(bouton('Réessayer'))
     await waitFor(() => expect(bouton('Réessayer')).toBeTruthy())
     expect(appels.mock.lastCall).toMatchObject(ANNULATION)
@@ -421,7 +497,7 @@ describe('Annuler une commande pour un client', () => {
 
   it('agir sur une autre commande ferme la question', async () => {
     await ouvrir(json([LIVREE, RETIREE]), new Promise<Response>(() => {}))
-    fireEvent.click(screen.getAllByRole('button', { name: 'Annuler' })[0]!)
+    fireEvent.click(boutonDe('Client A', 'Annuler'))
 
     fireEvent.click(bouton('Remise'))
 
