@@ -1,12 +1,20 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { agirSurCommande, lireCommandes, type ActionCommande, type CommandeDeGestion } from './api.ts'
 import { Confirmation } from './Confirmation.tsx'
 import { compte, jourDeVente, majuscule, prix, telephone } from './format.ts'
-import { NOMS_REMISE } from './panier.ts'
+import { NOMS_REMISE, nombreDeParts, resume, type Choix, type Remise } from './panier.ts'
 import type { VenteDeGestion } from './vente.ts'
 
-const partsDe = (commandes: CommandeDeGestion[]) =>
-  commandes.flatMap(({ lignes }) => lignes).reduce((somme, { quantite }) => somme + quantite, 0)
+const TRAJETS: Remise[] = ['maroe', 'fare', 'parea']
+
+/** Les parts de toutes ces commandes, par formule. */
+function partsDe(commandes: CommandeDeGestion[]) {
+  const parts: Choix = {}
+  for (const { formuleId, quantite } of commandes.flatMap(({ lignes }) => lignes)) {
+    parts[formuleId] = (parts[formuleId] ?? 0) + quantite
+  }
+  return parts
+}
 
 type ProprietesCommandes = {
   vente: VenteDeGestion
@@ -117,7 +125,8 @@ export function Commandes({ vente, revenir, fermee }: ProprietesCommandes) {
 
   const annulees = commandes?.filter(({ etat }) => etat === 'annulee') ?? []
   const servies = commandes?.filter(({ etat }) => etat !== 'annulee') ?? []
-  const aRemettre = servies.filter(({ etat }) => etat !== 'remise').length
+  const aRemettre = servies.filter(({ etat }) => etat !== 'remise')
+  const partsServies = partsDe(servies)
 
   return (
     <>
@@ -156,25 +165,41 @@ export function Commandes({ vente, revenir, fermee }: ProprietesCommandes) {
       {servies.length > 0 && (
         <>
           <p className={echec || refus ? 'note' : undefined}>
-            {compte(servies.length, 'commande')}, {compte(partsDe(servies), 'part')}
+            {compte(servies.length, 'commande')}, {compte(nombreDeParts(partsServies), 'part')}
           </p>
-          <p>{aRemettre > 0 ? `${aRemettre} à remettre` : 'Tout est remis.'}</p>
-          <ul className="liste">
-            {servies.map((commande) => (
-              <Servie
-                key={commande.id}
-                commande={commande}
-                envoi={touchee !== null}
-                touchee={touchee === commande.id}
-                perdu={perdus[commande.id]}
-                demandee={aAnnuler === commande.id}
-                demander={(ouvrir) => demander(ouvrir ? commande.id : null)}
-                agir={(action) => void agir(commande, action)}
-              />
-            ))}
-          </ul>
+          <p>À préparer : {resume(partsServies, vente.formules)}</p>
+          {aRemettre.length > 0 && <p>{aRemettre.length} à remettre</p>}
         </>
       )}
+      {TRAJETS.map((trajet) => {
+        const duTrajet = servies.filter(({ remise }) => remise === trajet)
+        if (duTrajet.length === 0) return null
+        const restantes = aRemettre.filter(({ remise }) => remise === trajet)
+        return (
+          <Fragment key={trajet}>
+            <h3 className="partie">{NOMS_REMISE[trajet]}</h3>
+            <p>
+              {restantes.length > 0
+                ? `Reste ${compte(restantes.length, 'commande')} : ${resume(partsDe(restantes), vente.formules)}`
+                : 'Tout est remis.'}
+            </p>
+            <ul className="liste">
+              {duTrajet.map((commande) => (
+                <Servie
+                  key={commande.id}
+                  commande={commande}
+                  envoi={touchee !== null}
+                  touchee={touchee === commande.id}
+                  perdu={perdus[commande.id]}
+                  demandee={aAnnuler === commande.id}
+                  demander={(ouvrir) => demander(ouvrir ? commande.id : null)}
+                  agir={(action) => void agir(commande, action)}
+                />
+              ))}
+            </ul>
+          </Fragment>
+        )
+      })}
       {annulees.length > 0 && (
         <>
           <h3 className="partie">Commandes annulées</h3>
@@ -212,7 +237,7 @@ type ProprietesServie = {
 }
 
 function Servie({ commande, envoi, touchee, perdu, demandee, demander, agir }: ProprietesServie) {
-  const { id, etat, nomClient, remise, lieuDepose, totalXpf } = commande
+  const { id, etat, nomClient, lieuDepose, totalXpf } = commande
   const annuler = useRef<HTMLButtonElement>(null)
   const renonce = useRef(false)
 
@@ -230,15 +255,12 @@ function Servie({ commande, envoi, touchee, perdu, demandee, demander, agir }: P
   const estRemise = etat === 'remise'
   return (
     <li>
-      <h3 id={`commande-${id}`} tabIndex={-1}>
+      <h4 id={`commande-${id}`} tabIndex={-1}>
         {nomDe(commande)}{' '}
         <span className={estRemise ? undefined : 'actuel'}>{estRemise ? 'Remise' : 'À remettre'}</span>
-      </h3>
+      </h4>
       <Parts commande={commande} />
-      <p>
-        {NOMS_REMISE[remise]}
-        {lieuDepose && ` : ${lieuDepose}`}
-      </p>
+      {lieuDepose && <p>À déposer : {lieuDepose}</p>}
       <p>
         {estRemise ? 'Total' : 'À encaisser'} : {prix(totalXpf)}
       </p>

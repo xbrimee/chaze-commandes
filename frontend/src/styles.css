@@ -643,8 +643,8 @@ fieldset {
   cursor: default;
 }
 
-/* Un nom ou un endroit très long passe à la ligne. */
-.liste p {
+/* Un nom, un endroit ou une formule très long passe à la ligne. */
+.carte p {
   overflow-wrap: anywhere;
 }
 
