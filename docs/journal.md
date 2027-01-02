@@ -33,7 +33,7 @@ Un bilan court à la fin de chaque itération : l'objectif, ce qui est fait, ce 
 
 **Objectif** : commander depuis son téléphone, du plat jusqu'à la confirmation, et pouvoir annuler.
 
-**Fait** : la page de la vente (#23) et le formulaire en trois étapes, les parts, le retrait ou la livraison, puis les coordonnées (#28). La confirmation donne un lien pour revoir sa commande (#38) et l'annuler jusqu'à la date limite (#44). La livraison coûte 100 F, offerte dès 3 parts (#21).
+**Fait** : la page de la vente (#23) et le formulaire en trois étapes, les parts, le retrait ou la livraison, puis les coordonnées (#28). La confirmation donne un lien pour revoir sa commande (#38) et l'annuler jusqu'à la date limite (#44). Chaque vente fixe le prix de sa livraison, et peut l'offrir à partir d'un nombre de parts (#21).
 
 **Essai** : une personne a passé une commande sur la maquette, sur son téléphone et sans aide : « parfait, intuitif et facile à comprendre ». Il en faut encore une ou deux (#20). Le vrai site n'a pas encore été essayé par d'autres que moi.
 
