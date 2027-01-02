@@ -28,3 +28,35 @@ Un bilan court à la fin de chaque itération : l'objectif, ce qui est fait, ce 
 - Sur quatre pull requests, la relecture a trouvé une demande inhabituelle que les tests oubliaient : une formule d'une autre vente (#12), une quantité démesurée (#14), une livraison sans lieu (#15), la même clé avec un autre contenu (#18).
 
 **À améliorer** : avant d'écrire le code, noter dans l'issue les demandes inhabituelles à tester : une valeur énorme, un champ absent, un envoi répété.
+
+## Itération 3 : le parcours du client (du 20 au 23/12/2026)
+
+**Objectif** : commander depuis son téléphone, du plat jusqu'à la confirmation, et pouvoir annuler.
+
+**Fait** : la page de la vente (#23) et le formulaire en trois étapes, les parts, le retrait ou la livraison, puis les coordonnées (#28). La confirmation donne un lien pour revoir sa commande (#38) et l'annuler jusqu'à la date limite (#44). La livraison coûte 100 F, offerte dès 3 parts (#21).
+
+**Essai** : une personne a passé une commande sur la maquette, sur son téléphone et sans aide : « parfait, intuitif et facile à comprendre ». Il en faut encore une ou deux (#20). Le vrai site n'a pas encore été essayé par d'autres que moi.
+
+**Appris** :
+
+- Une maquette envoyée en fichier par Messenger s'ouvre dans un aperçu sans JavaScript, où l'on ne peut pas commander. Pour un essai, il faut envoyer un lien.
+- Le plus délicat n'est pas d'envoyer une commande, mais de ne pas savoir si elle est arrivée. Quand la connexion coupe, la page garde la commande telle quelle et renvoie exactement la même (#35, #37).
+- Empêcher deux programmes d'ouvrir la base de développement a demandé trois essais (#31). Les deux premiers laissaient des cas passer ; réserver un port, que le système ne donne qu'à un programme, a suffi.
+
+**À améliorer** : écrire le bilan dès la fin de l'itération. Celui-ci a été écrit le 02/01/2027, en même temps que le suivant.
+
+## Itération 4 : l'espace de gestion (du 23/12/2026 au 02/01/2027)
+
+**Objectif** : gérer une vente entière sans compter à la main.
+
+**Fait** : la gestion s'ouvre avec un mot de passe (#49). On y prépare une vente, on l'ouvre et on la ferme (#56). On y voit les commandes, on les marque remises (#63) ou on les annule (#67). Un récapitulatif donne les parts à préparer et ce qui reste à remettre pour chaque trajet (#70). Le projet compte maintenant 499 tests.
+
+**Essai** : dans Chrome, avec le vrai serveur et des clients inventés, en taille de téléphone et d'ordinateur. Pas encore sur un vrai téléphone, ni par une autre personne de la cuisine.
+
+**Appris** :
+
+- Un test qui échoue une fois sur plusieurs peut montrer un vrai défaut. Ici, un clic très rapide faisait perdre sa place à quelqu'un qui navigue au clavier (#51). Attendre plus longtemps dans le test aurait caché le problème.
+- Quand la connexion coupe, Chrome peut renvoyer une demande tout seul, sans que la page le sache. Seul le serveur peut donc éviter une vente en double (#61).
+- Les tests ne voient pas la mise en page. C'est l'essai dans le navigateur qui a montré qu'un nom de formule très long sortait de l'écran (#71).
+
+**À améliorer** : faire essayer le site à de vraies personnes, sur leur téléphone, avant d'ajouter autre chose.
